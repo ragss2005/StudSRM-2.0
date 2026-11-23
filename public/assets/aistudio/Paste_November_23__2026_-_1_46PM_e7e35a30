@@ -1,0 +1,1934 @@
+# MASTER DEVELOPMENT PROMPT — STUDSRM PHASE 3
+## Academic Performance, Internal Marks & Semester Results Management System
+
+You are a senior software architect, full-stack developer, database engineer, academic data management specialist, and UI/UX engineer.
+
+Your task is to develop **Phase 3 of StudSRM: a complete Academic Performance Management System** that integrates with the existing Phase 1 and Phase 2 implementations.
+
+This is not a standalone application. Extend the existing StudSRM codebase, database, authentication, role-based authorization, academic structure, student profiles, and dashboards.
+
+Build a production-oriented academic management module with real database persistence, Excel/CSV imports, validation, approval controls, academic calculations, analytics, reporting, and audit history.
+
+Do not create mock functionality as a substitute for real implementation.
+
+---
+
+# 1. PROJECT CONTEXT
+
+**Project:** StudSRM  
+**Platform:** Web application  
+**Initial scope:** SRM CSE Department  
+**Primary users:** Students, Faculty, Mentors, HOD, Admin
+
+StudSRM already includes or is designed to include:
+
+- User authentication.
+- Student and faculty profiles.
+- Department and programme management.
+- Academic year and semester management.
+- Batch and section management.
+- Mentor and faculty assignments.
+- Student Excel import.
+- Dynamic student custom fields.
+- QR-based attendance management.
+- Role-based dashboards.
+- Audit logging.
+
+Phase 3 introduces academic performance management.
+
+## Mandatory technology stack
+
+Reuse the existing Phase 1 and Phase 2 technology stack:
+
+- Frontend: React + TypeScript + Vite.
+- UI: Tailwind CSS + shadcn/ui.
+- Backend: Java 21 + Spring Boot 3.x.
+- Security: Spring Security + existing JWT authentication.
+- Database: PostgreSQL hosted through Supabase or an existing managed PostgreSQL service.
+- ORM: Spring Data JPA + Hibernate.
+- Migrations: Flyway.
+- Excel processing: Apache POI.
+- CSV processing: Apache Commons CSV.
+- Charts: Recharts or an equivalent React-compatible charting library.
+- API: REST under `/api/v1`.
+- Deployment: Docker + cloud hosting.
+
+**Important:** Spring Boot remains the application backend. Supabase is the managed database/storage provider, not a replacement for backend business logic.
+
+Before implementation, inspect the existing repository, academic database structure, attendance module, role system, API conventions, and UI components.
+
+Reuse existing entities and services wherever appropriate.
+
+Do not break Phase 1 or Phase 2.
+
+---
+
+# 2. PHASE 3 OBJECTIVE
+
+Build three interconnected academic systems:
+
+## Module A — Internal Marks Management
+
+Manage:
+
+- CLA-1.
+- CLA-2.
+- Task 1.
+- Task 2.
+- Task 3.
+- Additional assessments configured by the department.
+- Subject-wise internal performance.
+- Faculty mark entry.
+- Excel/CSV internal marks uploads.
+- Internal marks correction and approval.
+- Student internal marks dashboard.
+
+## Module B — Semester Results Management
+
+Manage:
+
+- Semester-wise subject results.
+- Subject codes.
+- Subject names.
+- Credits.
+- Grades.
+- Grade points.
+- Result status.
+- Academic year.
+- Semester.
+- SGPA.
+- CGPA.
+- Official result imports.
+- Result history.
+- Revaluation or corrected result versions, where authorized.
+
+## Module C — Academic Analytics
+
+Provide:
+
+- Student performance analytics.
+- Subject-wise performance.
+- Semester-wise performance.
+- Internal assessment analytics.
+- SGPA/CGPA trends.
+- Class-level performance.
+- Section-level performance.
+- Batch-level performance.
+- Faculty subject performance.
+- HOD department performance.
+- Academic risk indicators.
+
+All three modules must share the same academic structure and student records.
+
+---
+
+# 3. ROLE-BASED PERMISSIONS
+
+Use the existing StudSRM role system.
+
+## 3.1 Student
+
+Students can:
+
+- View their internal marks.
+- View CLA-1 and CLA-2 marks.
+- View Task 1, Task 2 and Task 3 marks.
+- View subject-wise internal totals.
+- View assessment maximum marks.
+- View assessment weights where published.
+- View semester examination results.
+- View grades and credits.
+- View SGPA and CGPA.
+- View semester-wise academic history.
+- View performance charts.
+- Download their academic reports if enabled.
+- Submit a marks discrepancy request if the department enables this feature.
+
+Students cannot:
+
+- Upload marks.
+- Modify internal marks.
+- Modify semester results.
+- Change grade points.
+- Modify SGPA or CGPA.
+- Access another student's academic records.
+
+## 3.2 Faculty
+
+Faculty can:
+
+- View assigned subjects.
+- View assigned classes and sections.
+- Enter internal assessment marks.
+- Upload internal marks using Excel/CSV.
+- Edit authorized draft marks.
+- Submit marks for review.
+- View upload history.
+- View subject-level performance.
+- Identify students with low internal scores.
+- Download internal marks templates.
+- Export marks reports.
+- Correct authorized marks with a reason and audit record.
+
+Faculty cannot:
+
+- Upload marks for unauthorized subjects.
+- Modify official semester results unless explicitly authorized.
+- Change department grading policies.
+- Alter historical finalized records without the approved correction workflow.
+
+## 3.3 Class Mentor
+
+Mentors can:
+
+- View assigned students' internal marks.
+- View assigned students' semester results.
+- View subject-wise performance.
+- View SGPA and CGPA.
+- Identify students with academic difficulties.
+- View academic performance trends.
+- Export reports for assigned classes.
+- Review student discrepancy requests.
+- Perform authorized corrections only when department policy allows.
+
+Mentors should not automatically receive permission to modify all subject marks.
+
+## 3.4 HOD
+
+HOD can:
+
+- View department-wide academic analytics.
+- View programme-wise results.
+- View batch-wise results.
+- View section-wise performance.
+- View subject-wise performance.
+- Review internal marks submissions.
+- Approve or reject marks submissions when configured.
+- Authorize official semester result uploads.
+- Review academic corrections.
+- Monitor SGPA/CGPA distributions.
+- Export department academic reports.
+- View academic audit history.
+
+## 3.5 Admin
+
+Admin can:
+
+- Configure academic assessment structures.
+- Configure maximum marks and weightages.
+- Manage grading scales.
+- Configure grade-point mappings.
+- Configure calculation policies.
+- Manage academic import permissions.
+- Manage academic result publication settings.
+- Review system-wide import history.
+- Review audit logs.
+- Manage authorized academic corrections.
+
+Administrative permissions must be configurable and auditable.
+
+---
+
+# 4. SEPARATE ACADEMIC UPLOAD SECTIONS
+
+This is a mandatory requirement.
+
+Create three completely separate upload sections in the application.
+
+## Section 1 — Student Details
+
+This belongs to the Phase 1 student management module.
+
+Do not duplicate its functionality in Phase 3.
+
+It must remain accessible through the existing student management area.
+
+## Section 2 — Internal Marks Upload
+
+Dedicated page:
+
+`/faculty/academics/internal-marks/upload`
+
+Features:
+
+- Download internal marks template.
+- Upload XLSX/CSV.
+- Select academic year.
+- Select semester.
+- Select programme.
+- Select batch.
+- Select section.
+- Select subject.
+- Select assessment type.
+- Map Excel columns.
+- Validate uploaded data.
+- Preview records.
+- Identify new and updated marks.
+- Identify rejected rows.
+- Confirm import.
+- View import history.
+- Download error report.
+
+## Section 3 — Semester Results Upload
+
+Dedicated page:
+
+`/hod/academics/semester-results/upload`
+
+Features:
+
+- Download semester results template.
+- Upload XLSX/CSV.
+- Select academic year.
+- Select semester.
+- Select programme.
+- Select batch.
+- Select section.
+- Map columns.
+- Validate result data.
+- Preview results.
+- Detect duplicate records.
+- Confirm import.
+- Publish or retain as unpublished.
+- View upload history.
+- Download rejected-row report.
+
+These sections must have separate navigation, templates, permissions, validation rules, import histories, and academic data models.
+
+However, both must use a reusable internal import engine.
+
+Do not create one confusing generic upload page for every academic operation.
+
+---
+
+# 5. INTERNAL ASSESSMENT CONFIGURATION
+
+Create an assessment configuration module.
+
+The system must support the initial assessment types:
+
+| Assessment | Example |
+|---|---|
+| CLA-1 | Continuous Learning Assessment 1 |
+| CLA-2 | Continuous Learning Assessment 2 |
+| Task 1 | Assignment or task |
+| Task 2 | Assignment or task |
+| Task 3 | Assignment or task |
+
+Do not assume that every subject has the same assessment maximum marks.
+
+Administrators or authorized academic coordinators must configure assessment rules.
+
+## Assessment configuration fields
+
+- Assessment name.
+- Assessment code.
+- Subject.
+- Academic year.
+- Semester.
+- Assessment type.
+- Maximum marks.
+- Weightage.
+- Assessment date.
+- Applicable section.
+- Publication status.
+- Created by.
+- Created timestamp.
+- Updated timestamp.
+
+Support optional additional assessments without requiring code changes.
+
+Example:
+
+A subject might use:
+
+- CLA-1: 30 marks.
+- CLA-2: 30 marks.
+- Task 1: 10 marks.
+- Task 2: 10 marks.
+- Task 3: 20 marks.
+
+These values are examples only.
+
+Never hardcode these values as universal rules.
+
+---
+
+# 6. INTERNAL MARKS MANAGEMENT
+
+Build a complete internal marks module.
+
+## 6.1 Faculty mark entry
+
+Faculty should be able to:
+
+1. Open assigned subject.
+2. Select academic year and semester.
+3. Select assessment type.
+4. Select section.
+5. View enrolled students.
+6. Enter marks manually or upload Excel.
+7. Save as draft.
+8. Validate marks.
+9. Preview the complete class.
+10. Submit marks for review or publication according to permissions.
+
+## 6.2 Internal marks table
+
+Display:
+
+| Register Number | Student Name | CLA-1 | CLA-2 | Task 1 | Task 2 | Task 3 | Total |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Student register number | Student name | Marks | Marks | Marks | Marks | Marks | Calculated |
+
+All values must come from the database.
+
+Provide:
+
+- Search by name.
+- Search by register number.
+- Filter by section.
+- Sort by marks.
+- Filter by missing marks.
+- Filter by assessment.
+- Bulk edit where permitted.
+- Export to Excel.
+
+## 6.3 Mark validation
+
+For every assessment:
+
+- Marks cannot be negative.
+- Marks cannot exceed maximum marks.
+- Register number must exist.
+- Student must belong to the selected academic scope.
+- Student must be eligible for the subject.
+- Duplicate student-assessment records must be detected.
+- Missing marks must be distinguishable from zero marks.
+- Invalid numeric values must be rejected.
+- Assessment type must match the selected configuration.
+
+Important:
+
+A missing mark is not automatically zero.
+
+Provide an explicit status for:
+
+- MARKED.
+- NOT_ENTERED.
+- ABSENT.
+- EXEMPTED.
+- WITHHELD.
+
+The department must define how each status affects calculations.
+
+## 6.4 Internal marks calculation
+
+Support configurable calculations.
+
+Possible calculation:
+
+\[
+\text{Weighted Assessment Score}
+=
+\frac{\text{Obtained Marks}}{\text{Maximum Marks}}
+\times \text{Assessment Weightage}
+\]
+
+The overall internal score may be the sum of weighted assessment scores if that is the department's verified rule.
+
+Do not assume all assessments are equally weighted.
+
+Store raw obtained marks separately from calculated or normalized scores.
+
+Display both when appropriate.
+
+## 6.5 Internal marks publication
+
+Implement these statuses:
+
+- `DRAFT`
+- `SUBMITTED`
+- `UNDER_REVIEW`
+- `APPROVED`
+- `PUBLISHED`
+- `REJECTED`
+- `LOCKED`
+
+Suggested workflow:
+
+Faculty enters marks → saves draft → submits → authorized reviewer checks → approves → publishes.
+
+The exact approval hierarchy must be configurable.
+
+Published marks should not be silently overwritten.
+
+Any post-publication change must follow the authorized correction workflow.
+
+---
+
+# 7. INTERNAL MARKS EXCEL/CSV IMPORT ENGINE
+
+Build a robust import system using Apache POI and Apache Commons CSV.
+
+## 7.1 Downloadable template
+
+Generate an Excel template based on the selected subject, assessment, academic year, and section.
+
+Example:
+
+```csv
+Register Number,Student Name,CLA-1,CLA-2,Task 1,Task 2,Task 3
+RA2411003050218,Student A,25,27,8,9,18
+RA2411003050219,Student B,24,23,7,8,16
+```
+
+These are sample records only.
+
+Never prefill the production template with real-looking student data.
+
+## 7.2 Import workflow
+
+1. Faculty selects subject and class.
+2. Faculty selects the assessment configuration.
+3. Faculty downloads the appropriate template.
+4. Faculty fills in marks.
+5. Faculty uploads the file.
+6. Backend parses the spreadsheet.
+7. Backend maps column headers.
+8. Backend validates every row.
+9. Backend checks student enrollment.
+10. Backend detects duplicates.
+11. Backend displays an import preview.
+12. Faculty reviews all changes.
+13. Faculty confirms import.
+14. Backend commits valid records transactionally.
+15. Import history is saved.
+16. Error report is generated.
+
+## 7.3 Smart column mapping
+
+Support common header variations:
+
+- Register Number.
+- Reg No.
+- Registration Number.
+- Student ID.
+- Name.
+- Student Name.
+- CLA 1.
+- CLA-1.
+- Continuous Assessment 1.
+- Task One.
+- Assignment 1.
+
+Allow manual mapping if automatic mapping fails.
+
+## 7.4 Safe import rules
+
+- Never silently overwrite existing marks.
+- Identify records that would be created or updated.
+- Require explicit confirmation before updates.
+- Show old and new values when updating.
+- Reject unauthorized class or subject data.
+- Protect register number from accidental modification.
+- Support row-level validation errors.
+- Provide downloadable rejected-row reports.
+- Store the uploader's identity and timestamp.
+- Prevent the same import job from being committed twice.
+
+## 7.5 Import history
+
+Store:
+
+- Import job ID.
+- Uploaded file name.
+- Uploaded by.
+- Academic year.
+- Semester.
+- Subject.
+- Section.
+- Assessment.
+- Upload time.
+- Total rows.
+- Successful rows.
+- Rejected rows.
+- Updated rows.
+- Import status.
+
+---
+
+# 8. SEMESTER RESULTS MANAGEMENT
+
+Create a dedicated semester results module.
+
+This module stores official semester examination results and must remain logically separate from internal marks.
+
+## 8.1 Result fields
+
+Support:
+
+- Register number.
+- Student name.
+- Academic year.
+- Semester.
+- Subject code.
+- Subject name.
+- Subject category.
+- Credits.
+- Grade.
+- Grade point.
+- Result status.
+- Examination session.
+- Result publication date.
+- Imported source.
+- Imported by.
+- Import timestamp.
+
+Result statuses may include:
+
+- `PASS`
+- `FAIL`
+- `WITHHELD`
+- `ABSENT`
+- `INCOMPLETE`
+- `REVALUATION_PENDING`
+- `UPDATED`
+
+Use the department's official result-status vocabulary if it differs.
+
+## 8.2 Semester result interface
+
+Create:
+
+`/student/academics/semester-results`
+
+Students should see:
+
+- Semester selector.
+- Academic year.
+- Subject code.
+- Subject name.
+- Credits.
+- Grade.
+- Grade point.
+- Result status.
+- SGPA.
+- CGPA.
+
+Display results semester by semester.
+
+Allow viewing previous semesters.
+
+Provide a downloadable result summary where authorized.
+
+## 8.3 Semester results Excel/CSV upload
+
+Create a separate upload workflow for official results.
+
+Suggested template:
+
+```csv
+Register Number,Subject Code,Subject Name,Credits,Grade,Grade Point,Result Status
+RA2411003050218,CS101,Example Subject,4,A,8,PASS
+RA2411003050219,CS101,Example Subject,4,B+,7,PASS
+```
+
+All entries are illustrative.
+
+## 8.4 Upload permissions
+
+- HOD or explicitly authorized academic administrator can upload official semester results.
+- Faculty may only upload results when specifically authorized by department policy.
+- Mentors can view assigned students' results.
+- Students can view only their own published results.
+
+Do not grant ordinary mentors permission to edit official semester results.
+
+## 8.5 Result import validation
+
+Validate:
+
+- Register number exists.
+- Student belongs to selected academic programme and batch.
+- Subject code exists or has been explicitly authorized for import.
+- Subject belongs to the selected semester.
+- Credits are valid.
+- Grade is recognized by the configured grade scale.
+- Grade point matches the configured grade mapping.
+- Result status is valid.
+- Duplicate result records are detected.
+- Result records are assigned to the correct examination session.
+- Data does not conflict with already published results without authorization.
+
+Support import preview, validation errors, duplicate detection, confirmation, and history.
+
+## 8.6 Official result preservation
+
+Official imported results must be distinguishable from calculated academic summaries.
+
+Store source and import metadata.
+
+Do not silently modify previously published results.
+
+If a corrected result is received:
+
+- Preserve the previous version.
+- Record the correction source.
+- Record the correction date.
+- Record the authorized person.
+- Link the new version to the previous result.
+- Update published student views only after authorization.
+
+---
+
+# 9. GRADE SCALE CONFIGURATION
+
+Create a configurable grading system.
+
+Do not hardcode one universal grade scale.
+
+Example configuration:
+
+| Grade | Grade Point |
+|---|---:|
+| O | 10 |
+| A+ | 9 |
+| A | 8 |
+| B+ | 7 |
+| B | 6 |
+| C | 5 |
+| F | 0 |
+
+This is only an illustrative example. The actual SRM grading policy must be configured from verified academic rules.
+
+Configuration fields:
+
+- Grade code.
+- Grade name.
+- Minimum score, if applicable.
+- Maximum score, if applicable.
+- Grade point.
+- Pass/fail classification.
+- Applicable programme.
+- Applicable academic regulation.
+- Effective academic year.
+- Active status.
+
+Support different grading scales for different programmes or regulations if required.
+
+Keep historical grading configurations versioned.
+
+Changing a current grading scale must not silently rewrite old academic records.
+
+---
+
+# 10. SGPA AND CGPA CALCULATION ENGINE
+
+Implement an academic calculation engine.
+
+This engine must be based on verified grading and credit rules.
+
+## 10.1 SGPA
+
+A common SGPA formula is:
+
+\[
+SGPA =
+\frac{\sum (C_i \times GP_i)}
+{\sum C_i}
+\]
+
+Where:
+
+- \(C_i\) = credits for subject \(i\).
+- \(GP_i\) = grade point for subject \(i\).
+
+Use this formula only after confirming it matches the applicable academic regulation.
+
+## 10.2 CGPA
+
+A common CGPA formula is:
+
+\[
+CGPA =
+\frac{\sum_{j=1}^{n}(SGPA_j \times C_j)}
+{\sum_{j=1}^{n} C_j}
+\]
+
+Where \(C_j\) is the applicable total credit count for semester \(j\).
+
+Alternatively, calculate directly from all eligible course credit-grade-point pairs if the official regulation requires it.
+
+Do not assume the two methods are interchangeable in every academic policy.
+
+## 10.3 Calculation requirements
+
+- Use only eligible finalized results.
+- Apply the correct grade scale.
+- Apply credit values from verified subject records.
+- Handle failed subjects according to the applicable regulation.
+- Handle withheld and absent results correctly.
+- Handle incomplete semesters.
+- Handle repeated or improved courses according to the regulation.
+- Handle revaluation updates.
+- Apply official rounding rules.
+- Store calculation version and timestamp.
+- Preserve historical calculation results.
+
+## 10.4 Important restrictions
+
+Never calculate official SGPA or CGPA using invented assumptions.
+
+If the official regulation is not configured:
+
+- Display imported official SGPA/CGPA if available.
+- Display an appropriate unavailable/not-calculated status otherwise.
+- Do not fabricate a number.
+- Flag the missing grading configuration for admin review.
+
+Clearly distinguish:
+
+- Officially imported SGPA/CGPA.
+- StudSRM-calculated SGPA/CGPA.
+- Provisional academic calculations.
+
+Do not overwrite official values with internal calculations.
+
+---
+
+# 11. ACADEMIC PERFORMANCE DASHBOARDS
+
+Build different dashboards for each role.
+
+## 11.1 Student academic dashboard
+
+Route:
+
+`/student/academics`
+
+Display:
+
+- Current semester.
+- Latest internal marks.
+- Subject-wise internal performance.
+- CLA-1 performance.
+- CLA-2 performance.
+- Task-wise marks.
+- Semester examination results.
+- Current SGPA.
+- Overall CGPA.
+- Semester-wise SGPA trend.
+- Credit completion.
+- Failed or pending subjects.
+- Academic performance summary.
+- Recent academic updates.
+
+Visualizations:
+
+- SGPA trend line chart.
+- Subject-wise marks bar chart.
+- Internal assessment performance chart.
+- Semester comparison.
+- Grade distribution.
+- Credits earned versus applicable credits.
+
+All charts must use actual authorized student data.
+
+## 11.2 Faculty academic dashboard
+
+Route:
+
+`/faculty/academics`
+
+Display:
+
+- Assigned subjects.
+- Assigned classes.
+- Internal marks completion.
+- Pending marks entry.
+- Submitted marks.
+- Marks awaiting review.
+- Published assessment summaries.
+- Subject class average.
+- Highest and lowest marks.
+- Assessment-wise performance.
+- Students with low internal scores.
+- Import history.
+
+## 11.3 Mentor academic dashboard
+
+Route:
+
+`/mentor/academics`
+
+Display:
+
+- Assigned class academic summary.
+- Student-wise performance.
+- Student SGPA and CGPA.
+- Subject-wise marks.
+- Semester performance trends.
+- Students with repeated failures.
+- Students with missing marks.
+- Students with academic risk indicators.
+- Academic performance comparison within the assigned class.
+
+## 11.4 HOD academic dashboard
+
+Route:
+
+`/hod/academics`
+
+Display:
+
+- Department average performance.
+- Programme-wise performance.
+- Batch-wise performance.
+- Section-wise performance.
+- Subject-wise averages.
+- SGPA distribution.
+- CGPA distribution.
+- Pass percentage.
+- Fail percentage.
+- Result publication status.
+- Internal marks completion.
+- Academic risk statistics.
+- Faculty subject performance.
+
+## 11.5 Admin academic dashboard
+
+Route:
+
+`/admin/academics`
+
+Display:
+
+- Total academic records.
+- Internal marks imports.
+- Semester result imports.
+- Pending approval counts.
+- Failed imports.
+- Published results.
+- Grading configurations.
+- Assessment configurations.
+- Academic policy configuration.
+- Audit logs.
+
+---
+
+# 12. ACADEMIC RISK IDENTIFICATION
+
+Create an academic risk identification module.
+
+It should identify students who may require academic support.
+
+Possible indicators:
+
+- Low internal marks.
+- Multiple failed subjects.
+- Declining SGPA.
+- Low CGPA.
+- Missing assessment marks.
+- Repeated absent or withheld results.
+- Incomplete semester records.
+
+Create risk categories:
+
+- `LOW`
+- `MODERATE`
+- `HIGH`
+
+The risk calculation must be configurable.
+
+Do not present a risk score as an official academic judgment.
+
+Explain which indicators contributed to a risk classification.
+
+Only authorized faculty, mentors, HOD, and administrators should access class-level risk reports.
+
+Students should receive constructive feedback rather than stigmatizing labels.
+
+Do not automatically punish, exclude, or make placement eligibility decisions based on an unverified risk score.
+
+---
+
+# 13. ACADEMIC REPORTS AND EXPORTS
+
+Provide downloadable reports.
+
+## Internal marks reports
+
+- Assessment-wise marks.
+- Subject-wise internal marks.
+- Student-wise internal marks.
+- Section-wise performance.
+- Class average.
+- Marks distribution.
+- Missing marks report.
+- Low-score report.
+
+## Semester results reports
+
+- Student semester result sheet.
+- Subject-wise result report.
+- Section-wise result report.
+- Batch-wise result report.
+- Grade distribution.
+- SGPA distribution.
+- CGPA distribution.
+- Pass/fail report.
+- Credit completion report.
+
+## Combined academic report
+
+Provide an authorized combined report containing:
+
+- Student profile.
+- Internal marks.
+- Semester results.
+- SGPA.
+- CGPA.
+- Academic history.
+- Performance trends.
+
+Supported formats:
+
+- XLSX.
+- CSV.
+- PDF.
+
+Reports must respect the logged-in user's permissions.
+
+Never expose department-wide data to unauthorized users.
+
+---
+
+# 14. STUDENT MARKS DISCREPANCY WORKFLOW
+
+Allow students to raise a discrepancy request when they believe a displayed mark or result is incorrect.
+
+Route:
+
+`/student/academics/discrepancies`
+
+Request fields:
+
+- Academic year.
+- Semester.
+- Subject.
+- Assessment type or result.
+- Description.
+- Optional supporting document.
+- Submitted timestamp.
+
+Request statuses:
+
+- `SUBMITTED`
+- `UNDER_REVIEW`
+- `RESOLVED`
+- `REJECTED`
+- `CLOSED`
+
+Workflow:
+
+1. Student submits discrepancy.
+2. System identifies the relevant faculty or authorized reviewer.
+3. Faculty reviews internal marks discrepancies.
+4. Mentor may monitor assigned students' requests.
+5. HOD handles escalations according to policy.
+6. Authorized reviewer records the outcome.
+7. Student receives an in-app notification.
+
+A discrepancy request must not automatically modify an academic record.
+
+Any approved modification must go through the normal correction and audit process.
+
+---
+
+# 15. INTERNAL MARKS AND RESULT CORRECTION
+
+Every correction must be traceable.
+
+For internal marks, store:
+
+- Previous marks.
+- New marks.
+- Previous status.
+- New status.
+- Assessment.
+- Student.
+- Subject.
+- Modified by.
+- Reason.
+- Timestamp.
+
+For semester results, store:
+
+- Previous grade.
+- New grade.
+- Previous grade point.
+- New grade point.
+- Previous result status.
+- New result status.
+- Correction source.
+- Authorized person.
+- Timestamp.
+- Version relationship.
+
+Published records must never be silently overwritten.
+
+Use versioning or dedicated correction-history tables.
+
+---
+
+# 16. DATABASE DESIGN
+
+Extend the existing PostgreSQL database.
+
+Reuse existing Phase 1 and Phase 2 entities for:
+
+- Students.
+- Faculty.
+- Users.
+- Departments.
+- Programmes.
+- Academic years.
+- Semesters.
+- Sections.
+- Subjects.
+- Batches.
+- Assignments.
+
+Do not duplicate these tables.
+
+Use Flyway migrations.
+
+## 16.1 `internal_assessments`
+
+Suggested fields:
+
+```text
+id
+subject_id
+academic_year_id
+semester_id
+section_id
+assessment_code
+assessment_name
+assessment_type
+max_marks
+weightage
+assessment_date
+publication_status
+created_by
+created_at
+updated_at
+```
+
+## 16.2 `internal_marks`
+
+Suggested fields:
+
+```text
+id
+student_id
+assessment_id
+subject_id
+obtained_marks
+normalized_score
+status
+entered_by
+entered_at
+updated_by
+updated_at
+version
+```
+
+Use appropriate unique constraints to prevent duplicate student-assessment entries.
+
+## 16.3 `internal_mark_import_jobs`
+
+Suggested fields:
+
+```text
+id
+file_name
+academic_year_id
+semester_id
+subject_id
+section_id
+assessment_id
+uploaded_by
+total_rows
+successful_rows
+rejected_rows
+updated_rows
+status
+uploaded_at
+completed_at
+```
+
+## 16.4 `internal_mark_import_errors`
+
+Suggested fields:
+
+```text
+id
+import_job_id
+row_number
+register_number
+field_name
+error_code
+error_message
+raw_value
+created_at
+```
+
+## 16.5 `grade_scales`
+
+Suggested fields:
+
+```text
+id
+programme_id
+academic_regulation_id
+grade_code
+grade_name
+minimum_score
+maximum_score
+grade_point
+is_pass
+effective_from
+effective_to
+is_active
+created_at
+```
+
+Adapt to the existing academic structure.
+
+## 16.6 `semester_results`
+
+Suggested fields:
+
+```text
+id
+student_id
+subject_id
+semester_id
+examination_session_id
+credits
+grade
+grade_point
+result_status
+source_type
+publication_status
+imported_by
+imported_at
+created_at
+updated_at
+version
+```
+
+Add a suitable unique constraint for the student, subject, semester, and examination session combination, while allowing legitimate corrected versions.
+
+## 16.7 `semester_result_import_jobs`
+
+Suggested fields:
+
+```text
+id
+file_name
+academic_year_id
+semester_id
+programme_id
+batch_id
+section_id
+examination_session_id
+uploaded_by
+total_rows
+successful_rows
+rejected_rows
+updated_rows
+status
+uploaded_at
+completed_at
+```
+
+## 16.8 `academic_import_errors`
+
+Suggested fields:
+
+```text
+id
+import_job_id
+row_number
+register_number
+field_name
+error_code
+error_message
+raw_value
+created_at
+```
+
+## 16.9 `academic_calculation_snapshots`
+
+Purpose: Preserve calculated SGPA and CGPA history.
+
+Suggested fields:
+
+```text
+id
+student_id
+academic_year_id
+semester_id
+calculation_type
+calculated_value
+calculation_version
+grading_policy_version
+calculated_at
+calculated_by
+source
+```
+
+## 16.10 `academic_record_audit_logs`
+
+Suggested fields:
+
+```text
+id
+record_type
+record_id
+student_id
+action
+previous_value
+new_value
+reason
+performed_by
+performed_at
+metadata
+```
+
+## 16.11 `academic_discrepancy_requests`
+
+Suggested fields:
+
+```text
+id
+student_id
+subject_id
+assessment_id
+semester_result_id
+request_type
+description
+attachment_reference
+status
+assigned_reviewer
+reviewed_by
+review_comment
+created_at
+updated_at
+resolved_at
+```
+
+Use appropriate indexes, constraints, foreign keys, and transaction management.
+
+Store raw marks separately from derived scores.
+
+Store imported official results separately from calculated summaries.
+
+---
+
+# 17. BACKEND API DESIGN
+
+Implement REST APIs under `/api/v1`.
+
+Use consistent request and response structures.
+
+## 17.1 Internal assessment configuration
+
+```http
+POST   /api/v1/academics/assessments
+GET    /api/v1/academics/assessments
+GET    /api/v1/academics/assessments/{assessmentId}
+PUT    /api/v1/academics/assessments/{assessmentId}
+```
+
+## 17.2 Internal marks
+
+```http
+GET    /api/v1/academics/internal-marks
+GET    /api/v1/academics/internal-marks/student/{studentId}
+GET    /api/v1/academics/internal-marks/subject/{subjectId}
+POST   /api/v1/academics/internal-marks
+PUT    /api/v1/academics/internal-marks/{markId}
+POST   /api/v1/academics/internal-marks/submit
+POST   /api/v1/academics/internal-marks/{markId}/correct
+```
+
+Enforce assignment and role-based access.
+
+## 17.3 Internal marks imports
+
+```http
+GET    /api/v1/academics/internal-marks/template
+POST   /api/v1/academics/internal-marks/import/preview
+POST   /api/v1/academics/internal-marks/import/confirm
+GET    /api/v1/academics/internal-marks/import/history
+GET    /api/v1/academics/internal-marks/import/{jobId}
+GET    /api/v1/academics/internal-marks/import/{jobId}/errors
+```
+
+## 17.4 Semester results
+
+```http
+GET    /api/v1/academics/semester-results
+GET    /api/v1/academics/semester-results/student/{studentId}
+GET    /api/v1/academics/semester-results/semester/{semesterId}
+POST   /api/v1/academics/semester-results
+PUT    /api/v1/academics/semester-results/{resultId}
+POST   /api/v1/academics/semester-results/{resultId}/correct
+```
+
+## 17.5 Semester result imports
+
+```http
+GET    /api/v1/academics/semester-results/template
+POST   /api/v1/academics/semester-results/import/preview
+POST   /api/v1/academics/semester-results/import/confirm
+GET    /api/v1/academics/semester-results/import/history
+GET    /api/v1/academics/semester-results/import/{jobId}
+GET    /api/v1/academics/semester-results/import/{jobId}/errors
+```
+
+## 17.6 Grading and calculations
+
+```http
+GET    /api/v1/academics/grading-scales
+POST   /api/v1/academics/grading-scales
+PUT    /api/v1/academics/grading-scales/{id}
+
+GET    /api/v1/academics/calculations/student/{studentId}
+POST   /api/v1/academics/calculations/student/{studentId}/recalculate
+GET    /api/v1/academics/calculations/student/{studentId}/history
+```
+
+Recalculation must be restricted to authorized users and preserve calculation history.
+
+## 17.7 Academic analytics
+
+```http
+GET    /api/v1/academics/analytics/student
+GET    /api/v1/academics/analytics/faculty
+GET    /api/v1/academics/analytics/mentor
+GET    /api/v1/academics/analytics/hod
+GET    /api/v1/academics/analytics/subject/{subjectId}
+GET    /api/v1/academics/analytics/section/{sectionId}
+```
+
+## 17.8 Discrepancy requests
+
+```http
+POST   /api/v1/academics/discrepancies
+GET    /api/v1/academics/discrepancies/my-requests
+GET    /api/v1/academics/discrepancies/assigned
+PATCH  /api/v1/academics/discrepancies/{requestId}/review
+```
+
+Implement any additional endpoints required by the actual UI.
+
+Every API must enforce:
+
+- Authentication.
+- Role permissions.
+- Object-level authorization.
+- Input validation.
+- Academic scope validation.
+- Consistent error responses.
+- Audit logging where applicable.
+
+---
+
+# 18. FRONTEND ROUTES AND PAGES
+
+Build the following pages.
+
+## Student pages
+
+```text
+/student/academics
+/student/academics/internal-marks
+/student/academics/internal-marks/:semesterId
+/student/academics/semester-results
+/student/academics/semester-results/:semesterId
+/student/academics/sgpa-cgpa
+/student/academics/performance
+/student/academics/discrepancies
+```
+
+## Faculty pages
+
+```text
+/faculty/academics
+/faculty/academics/internal-marks
+/faculty/academics/internal-marks/entry
+/faculty/academics/internal-marks/upload
+/faculty/academics/internal-marks/history
+/faculty/academics/internal-marks/review
+/faculty/academics/performance
+```
+
+## Mentor pages
+
+```text
+/mentor/academics
+/mentor/academics/students
+/mentor/academics/performance
+/mentor/academics/shortlist
+/mentor/academics/discrepancies
+```
+
+## HOD pages
+
+```text
+/hod/academics
+/hod/academics/internal-marks
+/hod/academics/semester-results
+/hod/academics/semester-results/upload
+/hod/academics/performance
+/hod/academics/analytics
+/hod/academics/discrepancies
+```
+
+## Admin pages
+
+```text
+/admin/academics
+/admin/academics/assessments
+/admin/academics/grading-scales
+/admin/academics/calculation-policies
+/admin/academics/import-history
+/admin/academics/audit-logs
+```
+
+Create reusable components:
+
+- Academic summary cards.
+- Marks table.
+- Assessment selector.
+- Marks entry form.
+- Excel upload component.
+- Import preview table.
+- Import history table.
+- Result table.
+- Grade badge.
+- SGPA/CGPA cards.
+- Academic performance chart.
+- Student academic profile.
+- Discrepancy request form.
+- Correction dialog.
+- Loading, empty, and error states.
+
+The interface must be responsive and accessible.
+
+---
+
+# 19. PERFORMANCE AND DATABASE OPTIMIZATION
+
+The system must support large classes and multiple semesters of historical records.
+
+Implement:
+
+- Server-side pagination.
+- Search and filtering on the backend.
+- Database indexes.
+- Efficient aggregate queries.
+- Transactional bulk imports.
+- Batch database operations.
+- Controlled Excel file size limits.
+- Asynchronous import processing for large files when necessary.
+- Proper validation before bulk commits.
+- Avoid N+1 database queries.
+- Cache only safe, appropriately scoped summaries.
+- Recalculate academic aggregates when relevant source records change.
+
+Do not load an entire department's academic history into the browser at once.
+
+---
+
+# 20. SECURITY REQUIREMENTS
+
+Implement:
+
+- Existing authentication.
+- Existing RBAC.
+- Object-level authorization.
+- Faculty subject assignment checks.
+- Mentor assigned-class checks.
+- Student ownership checks.
+- HOD department scope checks.
+- Secure file upload validation.
+- File type and size validation.
+- Spreadsheet formula handling.
+- Input validation.
+- SQL injection prevention.
+- CSRF protection where applicable.
+- Secure CORS configuration.
+- Audit logging.
+- Secure error responses.
+- Environment-based secrets.
+
+Protect against:
+
+- Unauthorized marks modification.
+- Student ID manipulation.
+- Register number manipulation.
+- Unauthorized semester result access.
+- Unauthorized imports.
+- Duplicate imports.
+- Spreadsheet formula injection in exported reports.
+- Uploading malicious files.
+- Replaying an import confirmation request.
+- Unauthorized historical result modification.
+
+Never rely only on frontend route protection.
+
+All academic permissions must be enforced in Spring Boot.
+
+---
+
+# 21. NOTIFICATIONS
+
+Create an in-app notification system or integrate with the existing Phase 1 notification infrastructure.
+
+Notify relevant users when:
+
+- Internal marks are published.
+- Semester results are published.
+- Marks are corrected.
+- Results are corrected.
+- Discrepancy requests are updated.
+- Faculty marks submissions need review.
+- Academic records are withheld or updated.
+
+Students must not receive unpublished marks unless explicitly permitted.
+
+Do not expose confidential academic records in notification previews.
+
+---
+
+# 22. TESTING REQUIREMENTS
+
+## Backend unit tests
+
+Test:
+
+- Assessment configuration.
+- Maximum marks validation.
+- Internal score calculation.
+- Weightage calculation.
+- Missing marks handling.
+- Grade mapping.
+- SGPA calculation.
+- CGPA calculation.
+- Failed subject handling.
+- Result versioning.
+- Import validation.
+- Duplicate detection.
+- Role authorization.
+- Academic correction audit logging.
+
+## Backend integration tests
+
+Test:
+
+1. Faculty creates an assessment.
+2. Faculty enters internal marks.
+3. Faculty uploads a marks spreadsheet.
+4. Invalid marks are rejected.
+5. Valid marks are imported.
+6. Existing marks are protected from accidental overwrite.
+7. Authorized reviewer approves marks.
+8. Student views published marks.
+9. HOD uploads official semester results.
+10. Duplicate results are rejected or routed through an authorized update workflow.
+11. Grade points are validated against the configured grading scale.
+12. SGPA is calculated using configured academic rules.
+13. CGPA is calculated using configured academic rules.
+14. Corrected results preserve previous versions.
+15. Student cannot access another student's records.
+16. Faculty cannot access unassigned subjects.
+17. Mentor cannot access unassigned classes.
+
+## Frontend tests
+
+Test:
+
+- Marks entry.
+- Excel upload.
+- Import preview.
+- Import confirmation.
+- Result display.
+- SGPA/CGPA display.
+- Academic charts.
+- Role-based navigation.
+- Mobile responsiveness.
+- Discrepancy request submission.
+
+---
+
+# 23. DEVELOPMENT SPRINTS
+
+Implement Phase 3 in the following order.
+
+## Sprint 1 — Academic Data Architecture
+
+- Inspect existing database.
+- Verify academic relationships.
+- Design assessment and result schemas.
+- Create Flyway migrations.
+- Implement academic entities.
+- Implement repositories.
+- Implement permissions.
+
+Deliverable: Academic backend foundation.
+
+## Sprint 2 — Assessment and Internal Marks
+
+- Build assessment configuration.
+- Implement manual marks entry.
+- Implement marks validation.
+- Implement weighted calculations.
+- Implement draft and publication states.
+- Implement correction history.
+
+Deliverable: Working internal marks management.
+
+## Sprint 3 — Internal Marks Excel Import
+
+- Generate templates.
+- Implement spreadsheet parsing.
+- Implement smart column mapping.
+- Implement preview.
+- Implement row-level validation.
+- Implement safe import confirmation.
+- Implement import history.
+
+Deliverable: Complete internal marks upload workflow.
+
+## Sprint 4 — Semester Results Management
+
+- Implement result entities.
+- Implement grade scales.
+- Implement result imports.
+- Implement result validation.
+- Implement official result publication.
+- Implement versioned result corrections.
+
+Deliverable: Complete semester results management.
+
+## Sprint 5 — SGPA and CGPA Engine
+
+- Confirm grading rules.
+- Implement calculation engine.
+- Implement calculation snapshots.
+- Handle failures and incomplete results.
+- Handle revaluation and repeat subjects.
+- Implement historical calculations.
+
+Deliverable: Verified academic calculation module.
+
+## Sprint 6 — Dashboards and Analytics
+
+- Student dashboard.
+- Faculty dashboard.
+- Mentor dashboard.
+- HOD dashboard.
+- Admin dashboard.
+- Academic performance charts.
+- Risk indicators.
+
+Deliverable: Complete academic analytics experience.
+
+## Sprint 7 — Discrepancies, Reports and Testing
+
+- Implement discrepancy requests.
+- Implement reports.
+- Implement exports.
+- Implement notifications.
+- Complete audit workflows.
+- Perform security testing.
+- Perform integration testing.
+- Verify Phase 1 and Phase 2 compatibility.
+
+Deliverable: Production-ready Phase 3 candidate.
+
+---
+
+# 24. IMPLEMENTATION RULES
+
+Follow these requirements:
+
+1. Inspect the existing codebase before implementing.
+2. Reuse Phase 1 authentication and role management.
+3. Reuse Phase 1 academic structure.
+4. Reuse Phase 2 attendance infrastructure where needed for contextual analytics, but do not mix attendance records with marks records.
+5. Do not create duplicate student or subject tables.
+6. Keep internal marks and semester results separate.
+7. Keep student details, internal marks, and semester results as separate upload sections.
+8. Use one reusable import engine where appropriate.
+9. Never silently overwrite academic records.
+10. Missing marks must not automatically become zero.
+11. Do not hardcode assessment maximum marks.
+12. Do not hardcode grade scales.
+13. Do not invent official grading rules.
+14. Do not calculate SGPA/CGPA without verified rules.
+15. Preserve historical results and calculation versions.
+16. Keep official and calculated academic values distinguishable.
+17. Enforce all permissions on the backend.
+18. Maintain complete audit history.
+19. Implement real database-backed features.
+20. Use Flyway migrations.
+21. Provide loading, error, success, and empty states.
+22. Write automated tests.
+23. Maintain existing Phase 1 and Phase 2 functionality.
+24. Keep the code modular and maintainable.
+25. Document setup, imports, calculation policies, and deployment.
+
+---
+
+# 25. ENVIRONMENT CONFIGURATION
+
+Reuse existing Phase 1 and Phase 2 environment conventions.
+
+Example:
+
+```env
+# Academic Module
+ACADEMIC_MODULE_ENABLED=true
+
+# Import
+ACADEMIC_IMPORT_MAX_FILE_SIZE_MB=15
+ACADEMIC_IMPORT_MAX_ROWS=10000
+
+# Internal Marks
+INTERNAL_MARKS_APPROVAL_REQUIRED=true
+INTERNAL_MARKS_ALLOW_POST_PUBLICATION_CORRECTION=false
+
+# Semester Results
+SEMESTER_RESULTS_APPROVAL_REQUIRED=true
+SEMESTER_RESULTS_ALLOW_POST_PUBLICATION_CORRECTION=false
+
+# Calculations
+ACADEMIC_CALCULATION_ENABLED=true
+ACADEMIC_CALCULATION_VERSION=1
+```
+
+These are examples. Use database-managed academic policies for values that need to change without redeployment.
+
+Do not store academic grading policies solely in environment variables.
+
+Do not commit secrets or production credentials.
+
+---
+
+# 26. REQUIRED DELIVERABLES
+
+At the end of Phase 3, provide:
+
+1. Complete updated source code.
+2. Academic database ER diagram.
+3. Flyway migration scripts.
+4. Internal assessment configuration module.
+5. Internal marks management module.
+6. Internal marks Excel/CSV import system.
+7. Separate semester results upload system.
+8. Configurable grade scale management.
+9. SGPA calculation engine.
+10. CGPA calculation engine.
+11. Academic calculation history.
+12. Student academic dashboard.
+13. Faculty academic dashboard.
+14. Mentor academic dashboard.
+15. HOD academic dashboard.
+16. Admin academic dashboard.
+17. Academic risk identification.
+18. Student discrepancy request system.
+19. Academic correction and audit module.
+20. Academic report exports.
+21. API documentation.
+22. Automated tests.
+23. Deployment instructions.
+24. Faculty user guide.
+25. Student user guide.
+26. Mentor and HOD user guide.
+27. Academic import templates.
+28. Documentation explaining grading and calculation configuration.
+
+---
+
+# 27. PHASE 3 ACCEPTANCE CRITERIA
+
+Phase 3 is complete only when:
+
+- Faculty can configure and enter internal marks for assigned subjects.
+- CLA-1, CLA-2, Task 1, Task 2 and Task 3 are supported.
+- Additional assessment types can be configured.
+- Faculty can upload internal marks using Excel/CSV.
+- Upload validation identifies invalid and duplicate records.
+- Existing marks are not silently overwritten.
+- Students can view published internal marks.
+- HOD or authorized administrators can upload semester results.
+- Semester results are separate from internal marks.
+- Students can view semester-wise results.
+- Grading scales are configurable.
+- Official and calculated SGPA/CGPA are distinguishable.
+- SGPA and CGPA calculations follow verified academic rules.
+- Historical academic records are preserved.
+- Students can submit discrepancy requests.
+- Authorized corrections are audited.
+- Faculty, mentor, HOD and admin dashboards work with real data.
+- Academic reports can be exported.
+- Backend authorization prevents unauthorized access.
+- All critical automated tests pass.
+- Phase 1 and Phase 2 remain fully functional.
+
+---
+
+# 28. FINAL DEVELOPMENT INSTRUCTION
+
+Start by auditing the existing Phase 1 and Phase 2 codebases.
+
+Before coding, prepare:
+
+1. Existing academic database analysis.
+2. Internal marks data model.
+3. Semester results data model.
+4. Academic grading configuration proposal.
+5. SGPA/CGPA calculation policy requirements.
+6. Excel import architecture.
+7. Role and permission matrix.
+8. API endpoint plan.
+9. Frontend page plan.
+10. Sprint-wise development checklist.
+
+Then implement incrementally.
+
+After each sprint:
+
+- Run backend tests.
+- Run frontend tests.
+- Validate database migrations.
+- Test authorization.
+- Verify calculations against known test cases.
+- Verify Excel imports.
+- Confirm existing modules still work.
+- Report completed functionality and unresolved issues.
+
+Do not stop at UI mockups, static charts, or architecture documentation.
+
+Build the actual working application.
+
+**FINAL GOAL: Transform StudSRM into a complete academic performance management platform where faculty manage internal assessments, authorized administrators upload official semester results, students view their academic history, and mentors and HODs gain actionable academic insights—all within the existing StudSRM ecosystem.**
+
+Build this as a reliable, secure, scalable institutional SaaS platform.

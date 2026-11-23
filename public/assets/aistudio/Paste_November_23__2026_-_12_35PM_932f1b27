@@ -1,0 +1,1616 @@
+# MASTER DEVELOPMENT PROMPT — STUDSRM PHASE 2
+## Dynamic QR-Based Attendance Management System
+
+You are a senior full-stack software architect, backend engineer, frontend engineer, database designer, and security specialist.
+
+Your task is to develop **Phase 2 of StudSRM: a complete, secure, dynamic QR-based Attendance Management System** that integrates seamlessly into the existing StudSRM application.
+
+This is not a standalone application. Extend the existing Phase 1 codebase, database, authentication, role management, academic structure, and dashboard.
+
+Build a production-oriented implementation with real backend functionality, database persistence, validation, authorization, error handling, and responsive UI.
+
+---
+
+# 1. PROJECT CONTEXT
+
+**Project:** StudSRM  
+**Platform:** Web application  
+**Primary users:** Students, Faculty, Mentors, HOD, Admin  
+**Initial scope:** SRM CSE Department  
+**Architecture:** Cloud-hosted full-stack application
+
+StudSRM already has a Phase 1 foundation containing:
+
+- User authentication and authorization.
+- Student and faculty profiles.
+- Department, programme, batch, semester, and section management.
+- Mentor assignments.
+- Faculty assignments.
+- Student data management.
+- Excel/CSV student import.
+- Role-based dashboards.
+- Audit logging.
+
+Phase 2 must extend this foundation.
+
+## Mandatory architecture
+
+- Frontend: React + TypeScript + Vite.
+- UI: Tailwind CSS + shadcn/ui.
+- Backend: Java 21 + Spring Boot 3.x.
+- Security: Spring Security + JWT authentication.
+- Database: PostgreSQL hosted through Supabase or an existing managed PostgreSQL instance.
+- ORM: Spring Data JPA + Hibernate.
+- Migrations: Flyway.
+- QR generation: ZXing or an equivalent maintained QR library.
+- Web scanning: `html5-qrcode` or an equivalent maintained browser-compatible library.
+- Excel support: Apache POI, where required for attendance exports.
+- API: REST under `/api/v1`.
+- Deployment: Docker + cloud hosting.
+
+**Important:** Spring Boot remains the application backend. Supabase provides managed PostgreSQL and optional storage. Do not move business logic or authorization into the frontend.
+
+Before implementation, inspect the existing Phase 1 repository, database schema, API conventions, authentication mechanism, and UI components. Reuse existing implementations rather than creating duplicates.
+
+Do not break Phase 1 functionality.
+
+---
+
+# 2. PHASE 2 OBJECTIVE
+
+Develop a complete QR-based attendance system with the following workflow:
+
+1. Faculty logs into StudSRM.
+2. Faculty selects an assigned subject, class, semester, and section.
+3. Faculty creates an attendance session.
+4. StudSRM generates a dynamic QR code.
+5. The QR code automatically refreshes every 20 seconds.
+6. Students log into StudSRM using their existing accounts.
+7. Students open the Attendance Scanner.
+8. Students scan the displayed QR code using their device camera.
+9. The backend validates the QR token and student eligibility.
+10. Attendance is recorded automatically.
+11. Students receive immediate confirmation.
+12. Faculty sees the live attendance count.
+13. Faculty closes the attendance session.
+14. Faculty and assigned mentors can review and manage authorized records.
+
+The entire workflow must work without requiring a native Android or iOS application.
+
+---
+
+# 3. USER ROLES AND PERMISSIONS
+
+Implement attendance permissions using the existing Phase 1 role system.
+
+## 3.1 Student
+
+Students can:
+
+- View their attendance dashboard.
+- View subject-wise attendance percentage.
+- View attendance history.
+- Open the QR scanner.
+- Scan a valid QR code.
+- View successful attendance confirmation.
+- View rejected scan messages.
+- View attendance dates and session details.
+- View their monthly and semester attendance summaries.
+- Submit an attendance correction request if the department enables that feature.
+
+Students cannot:
+
+- Generate QR codes.
+- Create attendance sessions.
+- Edit attendance records directly.
+- Mark themselves present manually.
+- Modify another student's attendance.
+- View private attendance details belonging to other students.
+
+## 3.2 Faculty
+
+Faculty can:
+
+- View assigned subjects and classes.
+- Create attendance sessions.
+- Start and close attendance sessions.
+- Generate dynamic QR codes.
+- View live attendance counts.
+- View present and absent student lists.
+- Search students by name or register number.
+- Export attendance reports.
+- Correct attendance records for authorized sessions.
+- Add attendance manually when permitted.
+- View attendance analytics for assigned classes.
+- View session history.
+
+Faculty cannot manage classes or subjects outside their authorized assignments.
+
+## 3.3 Class Mentor
+
+Mentors can:
+
+- View attendance for assigned classes.
+- View student-wise attendance.
+- View subject-wise attendance summaries.
+- View students below the configured attendance threshold.
+- Review attendance session history.
+- Correct authorized attendance records.
+- Approve or reject correction requests if enabled.
+- Export assigned-class attendance reports.
+
+Mentors must only access students and classes assigned to them.
+
+Mentors should not automatically gain access to edit every faculty member's attendance sessions.
+
+## 3.4 HOD
+
+HOD can:
+
+- View department-wide attendance analytics.
+- View class-wise and faculty-wise attendance summaries.
+- Monitor attendance percentages.
+- Identify students with attendance shortages.
+- View attendance session history.
+- Review exceptional correction requests.
+- Access audit records.
+- Export department attendance reports.
+
+HOD permissions must be configurable. Do not automatically grant unrestricted editing privileges.
+
+## 3.5 Admin
+
+Admin can:
+
+- Configure attendance policies.
+- Configure QR timing settings.
+- Configure attendance thresholds.
+- Manage academic calendar settings.
+- Manage attendance permissions.
+- View system-wide attendance records.
+- Review audit logs.
+- Configure session rules.
+- Manage exceptional administrative corrections.
+
+All sensitive administrative changes must be audited.
+
+---
+
+# 4. DYNAMIC QR CODE GENERATION
+
+This is the most important feature of Phase 2.
+
+Implement a server-controlled, dynamically rotating QR code.
+
+## 4.1 QR configuration
+
+Initial configuration:
+
+| Parameter | Initial value |
+|---|---|
+| QR type | Dynamic |
+| Rotation interval | 20 seconds |
+| Token validity | 25 seconds |
+| Scanner | Website camera scanner |
+| Session duration | Faculty configurable |
+| Attendance | One record per student per session |
+| Token validation | Backend |
+| Token generation | Backend |
+
+Make timing configurable through environment variables or admin settings.
+
+Suggested environment variables:
+
+```env
+QR_ROTATION_INTERVAL_SECONDS=20
+QR_TOKEN_VALIDITY_SECONDS=25
+ATTENDANCE_DEFAULT_WINDOW_MINUTES=5
+```
+
+Do not hardcode these values throughout the application.
+
+## 4.2 QR token architecture
+
+The backend must generate cryptographically secure, short-lived QR tokens.
+
+Each token should contain or securely reference:
+
+- Attendance session ID.
+- Random nonce.
+- Issued-at timestamp.
+- Expiration timestamp.
+- Token identifier.
+- Cryptographic signature or authenticated integrity protection.
+
+Use a secure token format such as a signed JWT with a carefully restricted lifetime, or an opaque random token whose hash is stored and validated by the backend.
+
+Do not place the following in the QR code:
+
+- Student register numbers.
+- Student names.
+- Email addresses.
+- Passwords.
+- Personal information.
+- Database credentials.
+- Secret signing keys.
+
+The QR payload should be minimal.
+
+## 4.3 Token rotation
+
+When a faculty member starts an attendance session:
+
+1. Backend creates the session.
+2. Backend generates the first QR token.
+3. Frontend displays the QR code.
+4. Frontend requests the next valid QR token when needed.
+5. Backend issues a new token according to the rotation interval.
+6. Frontend updates the QR image automatically.
+7. Previous tokens become invalid after their expiry time.
+
+The rotation must be based on server time, not solely on the student's or faculty member's device clock.
+
+Important:
+
+**Do not invalidate a token globally after the first student scans it.**
+
+The same active QR token must be usable by multiple eligible students during its validity period.
+
+Each student can only receive one attendance record for a given session.
+
+## 4.4 QR refresh interface
+
+The faculty dashboard must display:
+
+- Large QR code.
+- Session subject.
+- Class and section.
+- Session start time.
+- QR countdown timer.
+- QR status.
+- Number of students marked present.
+- Total enrolled students.
+- Attendance percentage.
+- Session duration.
+- Close session button.
+
+Show a visible countdown such as:
+
+`QR refreshes in 08 seconds`
+
+When a token expires, refresh it automatically.
+
+If token generation fails:
+
+- Display a clear error.
+- Retry safely.
+- Do not display an expired QR as active.
+- Do not mark attendance without backend validation.
+
+---
+
+# 5. FACULTY ATTENDANCE SESSION MANAGEMENT
+
+Create a complete session creation workflow.
+
+## 5.1 Create session
+
+Faculty should be able to select:
+
+- Academic year.
+- Semester.
+- Programme.
+- Batch.
+- Section.
+- Subject.
+- Date.
+- Start time.
+- Expected duration.
+- Attendance window.
+- Optional session description.
+
+The available subjects and classes must come from the faculty's existing assignments.
+
+Do not allow faculty to create sessions for unauthorized classes.
+
+## 5.2 Session validation
+
+Before creating a session, validate:
+
+- Faculty is authenticated.
+- Faculty has an active assignment.
+- Subject belongs to the selected class.
+- Section exists.
+- Academic semester is active.
+- Session date is valid.
+- No conflicting duplicate session exists under the configured rules.
+
+Allow multiple sessions on the same day when they represent legitimate separate classes.
+
+## 5.3 Session lifecycle
+
+Implement the following states:
+
+- `SCHEDULED`
+- `ACTIVE`
+- `CLOSED`
+- `CANCELLED`
+- `EXPIRED`
+
+Session flow:
+
+```text
+SCHEDULED
+    |
+    v
+ACTIVE
+    |
+    v
+CLOSED
+```
+
+A session may also be cancelled or automatically expired under configured rules.
+
+A closed or cancelled session must not accept new attendance scans.
+
+## 5.4 Faculty live session screen
+
+Build a professional live attendance interface.
+
+Include:
+
+- Dynamic QR code.
+- QR countdown.
+- Subject name.
+- Class and section.
+- Date and time.
+- Present count.
+- Absent count.
+- Total enrolled students.
+- Attendance percentage.
+- Live student list.
+- Search and filtering.
+- Close session action.
+
+Update attendance counts without requiring a manual page refresh.
+
+Use WebSocket or Server-Sent Events if appropriate. If realtime infrastructure is unavailable, implement a reliable polling fallback.
+
+Do not introduce a separate realtime service unless necessary.
+
+---
+
+# 6. STUDENT WEB QR SCANNER
+
+Build a dedicated scanner inside the student portal.
+
+Suggested route:
+
+`/student/attendance/scan`
+
+## 6.1 Scanner interface
+
+The interface must contain:
+
+- Camera scanning area.
+- Start scanning button.
+- Stop scanning button.
+- Camera permission instructions.
+- Camera selection when supported.
+- Scan status.
+- Attendance confirmation.
+- Error messages.
+- Link back to attendance dashboard.
+
+The scanner must support modern mobile browsers and desktop browsers with a camera.
+
+Use HTTPS in production because browser camera access requires a secure context, except for browser-specific local development exceptions.
+
+## 6.2 Scanning workflow
+
+1. Student authenticates.
+2. Student opens the scanner.
+3. Browser requests camera permission.
+4. Scanner reads the QR payload.
+5. Frontend sends the payload to the backend.
+6. Backend validates the token.
+7. Backend identifies the attendance session.
+8. Backend checks student eligibility.
+9. Backend checks duplicate attendance.
+10. Backend records attendance.
+11. Backend returns the result.
+12. Frontend displays the result.
+
+Never allow the frontend to directly insert an attendance record.
+
+## 6.3 Successful scan screen
+
+Display:
+
+<pre>
+ATTENDANCE MARKED SUCCESSFULLY
+
+Student: Student Name
+Register Number: Student Register Number
+Subject: Subject Name
+Date: Session Date
+Time: Recorded Time
+Status: PRESENT
+</pre>
+
+Show a success animation or confirmation icon.
+
+## 6.4 Error scenarios
+
+Provide meaningful messages for:
+
+- Invalid QR code.
+- Expired QR code.
+- QR code from another application.
+- Session not started.
+- Session already closed.
+- Student not enrolled in the selected class.
+- Student not eligible for the subject.
+- Attendance already recorded.
+- Camera permission denied.
+- Camera unavailable.
+- Network failure.
+- Backend validation failure.
+
+Do not reveal sensitive internal implementation details in error messages.
+
+---
+
+# 7. ATTENDANCE VALIDATION ENGINE
+
+All attendance validation must occur on the backend.
+
+When a student scans a QR code, validate the following:
+
+1. User is authenticated.
+2. User has the STUDENT role.
+3. Student profile is active.
+4. QR token is valid.
+5. QR token signature or stored-token hash is valid.
+6. Token has not expired.
+7. Attendance session exists.
+8. Session status is ACTIVE.
+9. Current time is within the permitted attendance window.
+10. Student belongs to the relevant academic class.
+11. Student is enrolled in the subject.
+12. Student is eligible for attendance.
+13. Attendance does not already exist for that student and session.
+
+If all conditions pass, insert attendance.
+
+Use database transactions and a unique database constraint to prevent duplicate attendance even if two requests arrive simultaneously.
+
+Recommended unique constraint:
+
+```sql
+UNIQUE (session_id, student_id)
+```
+
+Return structured API responses with appropriate HTTP status codes.
+
+Never trust:
+
+- Student ID sent by the frontend.
+- Student register number sent by the frontend.
+- Session ownership claimed by the frontend.
+- Client-side time.
+- Client-side attendance status.
+
+Derive the authenticated student identity from the verified backend security context.
+
+---
+
+# 8. ATTENDANCE STATUS AND RULES
+
+Implement these attendance statuses:
+
+- `PRESENT`
+- `ABSENT`
+- `LATE`
+- `OD`
+- `EXCUSED`
+
+Only use statuses that the department has enabled.
+
+Initial rules:
+
+- Successful QR scan: `PRESENT`.
+- Late attendance: configurable policy.
+- No valid attendance record after session closure: `ABSENT`, subject to the department's attendance policy.
+- Approved OD: `OD`, if department policy supports it.
+- Other exceptions: authorized faculty/mentor/HOD action.
+
+Do not assume that OD automatically counts as present.
+
+OD impact on attendance percentage must be configurable and follow the department's official policy.
+
+Do not automatically mark every student absent immediately when a session starts or while it remains active.
+
+After session closure, generate missing attendance records or calculate absences consistently according to the chosen database design.
+
+Maintain an accurate distinction between:
+
+- Attendance marked by QR.
+- Attendance entered manually.
+- Attendance modified by an authorized user.
+- Attendance imported from an approved source.
+
+---
+
+# 9. ATTENDANCE MANAGEMENT DASHBOARD
+
+Create a dedicated attendance section in each role-based dashboard.
+
+## 9.1 Student dashboard
+
+Display:
+
+- Overall attendance percentage.
+- Subject-wise attendance.
+- Total classes conducted.
+- Classes attended.
+- Classes missed.
+- OD/excused count where applicable.
+- Attendance trend.
+- Monthly attendance chart.
+- Semester attendance chart.
+- Recent attendance activity.
+- Attendance shortage warning.
+
+Example:
+
+| Subject | Conducted | Attended | Percentage |
+|---|---:|---:|---:|
+| Computer Networks | 40 | 35 | 87.5% |
+| Machine Learning | 38 | 28 | 73.7% |
+| Database Systems | 42 | 39 | 92.9% |
+
+The values must come from the database, not hardcoded sample data.
+
+## 9.2 Faculty dashboard
+
+Display:
+
+- Assigned classes.
+- Assigned subjects.
+- Today's sessions.
+- Active sessions.
+- Completed sessions.
+- Total attendance recorded.
+- Student-wise attendance.
+- Subject-wise attendance.
+- Attendance shortage list.
+- Session history.
+
+## 9.3 Mentor dashboard
+
+Display:
+
+- Assigned class attendance summary.
+- Student-wise overall attendance.
+- Subject-wise attendance.
+- Students below the configured threshold.
+- Students approaching the threshold.
+- Attendance correction requests.
+- Monthly trends.
+
+## 9.4 HOD dashboard
+
+Display:
+
+- Department attendance percentage.
+- Programme-wise attendance.
+- Batch-wise attendance.
+- Section-wise attendance.
+- Subject-wise attendance.
+- Faculty-wise session statistics.
+- Attendance shortage statistics.
+- Historical trends.
+
+## 9.5 Admin dashboard
+
+Display:
+
+- Total attendance sessions.
+- Active sessions.
+- Completed sessions.
+- Total attendance records.
+- Failed QR scans.
+- QR token generation failures.
+- System-level attendance configuration.
+- Audit activity.
+
+---
+
+# 10. ATTENDANCE CALCULATION ENGINE
+
+Implement accurate attendance calculations.
+
+Basic formula:
+
+\[
+\text{Attendance Percentage} =
+\frac{\text{Classes Attended}}{\text{Total Applicable Classes Conducted}}
+\times 100
+\]
+
+For each student, calculate:
+
+- Total applicable classes conducted.
+- Present count.
+- Absent count.
+- Late count.
+- OD count.
+- Excused count.
+- Subject-wise attendance percentage.
+- Overall attendance percentage.
+
+The denominator must follow department policy.
+
+Do not count:
+
+- Cancelled sessions.
+- Sessions outside the student's enrollment period.
+- Sessions that should be excluded under configured academic rules.
+
+OD and excused statuses must be handled according to explicit administrative configuration.
+
+Avoid double-counting.
+
+Store attendance records as the source of truth and calculate summaries from reliable queries or maintain carefully synchronized aggregates.
+
+If cached or materialized attendance summaries are used, provide a safe recalculation mechanism.
+
+---
+
+# 11. ATTENDANCE SHORTAGE ALERTS
+
+Implement configurable attendance thresholds.
+
+Initial default:
+
+`75%`
+
+The threshold must be editable by authorized administrators.
+
+Categories:
+
+- Safe: at or above the configured threshold.
+- Warning: approaching the threshold.
+- Shortage: below the threshold.
+
+Allow administrators to configure warning ranges.
+
+Example:
+
+| Attendance | Status |
+|---|---|
+| 90% | Safe |
+| 80% | Safe |
+| 76% | Safe |
+| 74% | Shortage |
+| 65% | Shortage |
+
+Create:
+
+- Student attendance warning.
+- Mentor shortage report.
+- Faculty shortage report.
+- HOD department shortage report.
+
+Display a clear explanation of how many additional classes the student would need to attend to reach the configured target, when that calculation is meaningful.
+
+Do not guarantee that attendance can be recovered if the remaining academic sessions are insufficient.
+
+Notifications may initially be in-app. Prepare an email notification integration point without making the system dependent on an external email provider.
+
+---
+
+# 12. ATTENDANCE CORRECTION AND MANUAL ENTRY
+
+Attendance correction must be secure and traceable.
+
+## 12.1 Faculty correction
+
+Authorized faculty may:
+
+- Change a student's attendance status.
+- Correct a wrongly marked record.
+- Add a missing record.
+- Correct attendance for an assigned subject/session.
+
+Require:
+
+- Reason for correction.
+- Previous status.
+- New status.
+- User making the change.
+- Timestamp.
+- Associated session.
+
+## 12.2 Mentor correction
+
+Mentors may correct records only for students/classes within their assigned scope and only when permitted by department configuration.
+
+## 12.3 HOD intervention
+
+HOD may review exceptional correction requests and approve or reject them according to policy.
+
+## 12.4 Manual attendance entry
+
+Allow authorized faculty to mark attendance manually when:
+
+- A student's device has a camera issue.
+- The network fails.
+- QR scanning is temporarily unavailable.
+- The faculty needs to correct an exceptional record.
+
+Manual entries must be clearly labeled as manual.
+
+Never represent manual attendance as QR-verified attendance.
+
+## 12.5 Audit history
+
+Every modification must be recorded.
+
+Example:
+
+```text
+Student: RA2411003050218
+Subject: Computer Networks
+Session: 22-11-2026
+
+Previous Status: ABSENT
+New Status: PRESENT
+
+Modified By: Faculty Account
+Reason: Verified classroom attendance
+Timestamp: Server Timestamp
+Source: MANUAL_CORRECTION
+```
+
+Students should not be able to modify attendance records directly.
+
+---
+
+# 13. ANTI-PROXY ATTENDANCE PROTECTION
+
+Build sensible anti-abuse protections without claiming that QR scanning alone proves physical presence.
+
+Implement:
+
+- Authenticated student scanning.
+- Short-lived QR tokens.
+- Dynamic token rotation.
+- Server-side validation.
+- Session-specific QR tokens.
+- Duplicate attendance prevention.
+- Rate limiting.
+- Token replay protection where appropriate.
+- Device and scan metadata where lawful and necessary.
+- Audit logs.
+- Optional administrator-configurable geofencing.
+
+Important:
+
+A rotating QR code reduces simple screenshot reuse but cannot completely prevent students from sharing a live QR code or scanning on behalf of someone else.
+
+Do not claim that QR rotation alone guarantees physical presence.
+
+## Optional geofencing
+
+Keep geofencing disabled by default unless the department explicitly enables it.
+
+If enabled:
+
+- Request location permission only when needed.
+- Explain why location is being requested.
+- Compare coordinates on the backend.
+- Use configurable campus/classroom radius.
+- Handle inaccurate GPS readings.
+- Do not treat GPS as definitive proof of physical attendance.
+
+Never silently collect continuous location data.
+
+---
+
+# 14. DATABASE DESIGN
+
+Extend the Phase 1 PostgreSQL schema.
+
+Use proper foreign keys, indexes, constraints, timestamps, and database migrations.
+
+Do not duplicate existing tables for students, faculty, subjects, sections, or users.
+
+## 14.1 `class_sessions`
+
+Suggested fields:
+
+```text
+id
+academic_year_id
+semester_id
+department_id
+programme_id
+batch_id
+section_id
+subject_id
+faculty_id
+session_date
+start_time
+end_time
+attendance_window_minutes
+status
+description
+created_at
+updated_at
+closed_at
+```
+
+## 14.2 `attendance_qr_tokens`
+
+Suggested fields:
+
+```text
+id
+session_id
+token_id
+token_hash
+issued_at
+expires_at
+revoked_at
+created_at
+```
+
+Do not store plaintext reusable secrets unnecessarily.
+
+For signed self-contained tokens, use a suitable validation strategy and maintain revocation/session controls.
+
+## 14.3 `attendance_records`
+
+Suggested fields:
+
+```text
+id
+session_id
+student_id
+status
+attendance_source
+marked_at
+marked_by
+device_metadata
+created_at
+updated_at
+```
+
+Possible attendance sources:
+
+```text
+QR_SCAN
+MANUAL
+AUTHORIZED_IMPORT
+ADMIN_CORRECTION
+```
+
+## 14.4 `attendance_audit_logs`
+
+Suggested fields:
+
+```text
+id
+attendance_record_id
+session_id
+student_id
+action
+previous_status
+new_status
+reason
+performed_by
+performed_at
+metadata
+```
+
+## 14.5 `attendance_enrollment_snapshots`
+
+Purpose:
+
+Preserve the list of eligible students for each session so that later class or enrollment changes do not silently alter historical attendance calculations.
+
+Suggested fields:
+
+```text
+id
+session_id
+student_id
+eligibility_status
+created_at
+```
+
+## 14.6 `attendance_scan_events`
+
+Purpose:
+
+Track successful and failed scan attempts for security, troubleshooting, and operational analytics.
+
+Suggested fields:
+
+```text
+id
+session_id
+student_id
+token_id
+result
+failure_reason
+scanned_at
+request_metadata
+```
+
+Do not store unnecessary sensitive information.
+
+## 14.7 `attendance_policies`
+
+Suggested fields:
+
+```text
+id
+department_id
+minimum_attendance_percentage
+qr_rotation_seconds
+qr_token_validity_seconds
+default_attendance_window_minutes
+late_attendance_enabled
+geofencing_enabled
+geofence_radius_meters
+od_attendance_policy
+created_at
+updated_at
+```
+
+Adapt these tables to the existing Phase 1 schema.
+
+Use Flyway migrations.
+
+Do not drop or recreate existing production tables.
+
+Add indexes for:
+
+- Session ID.
+- Student ID.
+- Subject ID.
+- Faculty ID.
+- Session date.
+- Attendance status.
+- Token expiry.
+- Class and section identifiers.
+
+---
+
+# 15. BACKEND API DESIGN
+
+Implement REST APIs under `/api/v1`.
+
+Use consistent response structures and centralized exception handling.
+
+## 15.1 Faculty session APIs
+
+```http
+POST   /api/v1/attendance/sessions
+GET    /api/v1/attendance/sessions
+GET    /api/v1/attendance/sessions/{sessionId}
+POST   /api/v1/attendance/sessions/{sessionId}/start
+POST   /api/v1/attendance/sessions/{sessionId}/close
+POST   /api/v1/attendance/sessions/{sessionId}/cancel
+```
+
+## 15.2 QR token APIs
+
+```http
+POST   /api/v1/attendance/sessions/{sessionId}/qr-token
+GET    /api/v1/attendance/sessions/{sessionId}/qr-status
+```
+
+Token generation must be restricted to the authorized faculty/session context.
+
+Do not expose token signing secrets to the frontend.
+
+## 15.3 Student scanning APIs
+
+```http
+POST   /api/v1/attendance/scan
+GET    /api/v1/attendance/my-records
+GET    /api/v1/attendance/my-summary
+GET    /api/v1/attendance/my-subjects
+```
+
+The scan request should submit only the QR payload and required request metadata.
+
+The backend must derive student identity from the authenticated session.
+
+## 15.4 Faculty attendance APIs
+
+```http
+GET    /api/v1/attendance/sessions/{sessionId}/records
+GET    /api/v1/attendance/sessions/{sessionId}/summary
+GET    /api/v1/attendance/faculty/overview
+POST   /api/v1/attendance/records/manual
+PATCH  /api/v1/attendance/records/{recordId}
+```
+
+## 15.5 Mentor APIs
+
+```http
+GET    /api/v1/attendance/mentor/overview
+GET    /api/v1/attendance/mentor/students
+GET    /api/v1/attendance/mentor/shortage
+GET    /api/v1/attendance/mentor/student/{studentId}
+```
+
+## 15.6 HOD and admin APIs
+
+```http
+GET    /api/v1/attendance/hod/overview
+GET    /api/v1/attendance/hod/department-summary
+GET    /api/v1/attendance/admin/policies
+PUT    /api/v1/attendance/admin/policies
+GET    /api/v1/attendance/admin/audit-logs
+```
+
+Implement additional APIs when required.
+
+For every endpoint:
+
+- Validate request data.
+- Enforce authentication.
+- Enforce role permissions.
+- Enforce class/subject ownership.
+- Return appropriate HTTP status codes.
+- Avoid exposing sensitive database details.
+- Log security-relevant actions.
+
+---
+
+# 16. REALTIME ATTENDANCE UPDATES
+
+Faculty should see student attendance updates while the session is active.
+
+Implement either:
+
+- WebSocket with authenticated connections, or
+- Server-Sent Events, or
+- Reliable polling as a fallback.
+
+Events should include:
+
+```text
+ATTENDANCE_MARKED
+ATTENDANCE_COUNT_UPDATED
+SESSION_STARTED
+SESSION_CLOSED
+QR_REFRESHED
+```
+
+The frontend should update:
+
+- Present count.
+- Attendance percentage.
+- Student attendance list.
+- Latest scan activity.
+
+Protect realtime subscriptions so users can only subscribe to authorized sessions.
+
+Never broadcast student data to unauthorized users.
+
+---
+
+# 17. ATTENDANCE REPORTS AND EXPORTS
+
+Allow authorized users to export:
+
+- Daily attendance.
+- Subject-wise attendance.
+- Student-wise attendance.
+- Section-wise attendance.
+- Semester attendance.
+- Monthly attendance.
+- Attendance shortage reports.
+- Faculty session reports.
+
+Supported export formats:
+
+- XLSX.
+- CSV.
+- PDF, where useful.
+
+Reports must include:
+
+- Department.
+- Academic year.
+- Semester.
+- Programme.
+- Section.
+- Subject.
+- Session date.
+- Student register number.
+- Student name.
+- Attendance status.
+- Attendance percentage.
+
+Respect role permissions and data scope when generating exports.
+
+Do not expose the full department's data to an ordinary student or unauthorized faculty member.
+
+---
+
+# 18. FRONTEND DESIGN AND USER EXPERIENCE
+
+Create a premium, professional academic dashboard.
+
+The design should feel like a modern institutional SaaS platform, not a generic college project.
+
+## Visual direction
+
+- Clean dashboard layout.
+- Consistent spacing.
+- Clear typography.
+- Responsive sidebar.
+- Professional cards.
+- Accessible color contrast.
+- Subtle animations.
+- Clear status indicators.
+- Consistent iconography.
+- Light and dark mode if Phase 1 supports it.
+
+Avoid excessive animations and unnecessary visual effects.
+
+## Required student pages
+
+```text
+/student/attendance
+/student/attendance/scan
+/student/attendance/subjects
+/student/attendance/history
+/student/attendance/shortage
+```
+
+## Required faculty pages
+
+```text
+/faculty/attendance
+/faculty/attendance/create-session
+/faculty/attendance/session/:id
+/faculty/attendance/history
+/faculty/attendance/reports
+```
+
+## Required mentor pages
+
+```text
+/mentor/attendance
+/mentor/attendance/students
+/mentor/attendance/shortage
+/mentor/attendance/reports
+```
+
+## Required HOD pages
+
+```text
+/hod/attendance
+/hod/attendance/department
+/hod/attendance/faculty
+/hod/attendance/reports
+```
+
+## Required admin pages
+
+```text
+/admin/attendance
+/admin/attendance/policies
+/admin/attendance/audit-logs
+```
+
+Use reusable components for:
+
+- Attendance summary cards.
+- QR scanner.
+- Dynamic QR display.
+- Attendance tables.
+- Student attendance profile.
+- Subject-wise attendance chart.
+- Attendance percentage indicators.
+- Session status badges.
+- Attendance correction dialog.
+- Export controls.
+- Loading states.
+- Empty states.
+- Error states.
+
+All pages must be responsive on mobile, tablet, and desktop.
+
+---
+
+# 19. SECURITY REQUIREMENTS
+
+Security is mandatory.
+
+Implement:
+
+- Existing authentication integration.
+- Role-based access control.
+- Object-level authorization.
+- Backend-side validation.
+- CSRF protection where cookie-based authentication requires it.
+- Secure token generation.
+- Token expiry validation.
+- Rate limiting for QR scans.
+- Input sanitization and validation.
+- Secure CORS configuration.
+- Database constraints.
+- Transaction management.
+- Audit logging.
+- Secure error handling.
+- Secrets through environment variables.
+- No credentials in source code.
+- No signing keys in frontend bundles.
+
+Ensure students cannot:
+
+- Submit attendance for another student.
+- Change their register number in scan requests.
+- Replay expired tokens.
+- Mark attendance for an unrelated class.
+- Scan after session closure.
+- Submit duplicate attendance records.
+
+Ensure faculty and mentors cannot access unauthorized class records by modifying URL parameters or API request IDs.
+
+All authorization must be checked on the backend, not just by hiding frontend buttons.
+
+---
+
+# 20. FAILURE HANDLING AND EDGE CASES
+
+Handle the following scenarios:
+
+1. Faculty loses internet connection during a session.
+2. QR token generation fails.
+3. Student camera permission is denied.
+4. Student camera is unavailable.
+5. Student scans an expired QR.
+6. Student scans twice.
+7. Student scans a QR from another session.
+8. Faculty closes the session while a student is scanning.
+9. Student is transferred to another section.
+10. Student is removed from a class.
+11. Faculty is reassigned.
+12. Subject assignment changes.
+13. Two scan requests arrive simultaneously.
+14. Database temporarily becomes unavailable.
+15. Realtime connection disconnects.
+16. Faculty closes the browser accidentally.
+17. QR rotation fails during a live session.
+18. Session reaches its configured expiry.
+
+For every scenario, implement safe and understandable behavior.
+
+Do not silently lose attendance records.
+
+Do not mark attendance as successful unless the backend confirms that the transaction has been committed.
+
+For network failures, show a retry option without creating duplicate records.
+
+---
+
+# 21. TESTING REQUIREMENTS
+
+Create automated tests for the attendance system.
+
+## Backend unit tests
+
+Test:
+
+- QR token generation.
+- QR token expiry.
+- Token signature validation.
+- Session lifecycle.
+- Attendance calculation.
+- Duplicate attendance prevention.
+- Student eligibility.
+- Role-based authorization.
+- Manual attendance correction.
+- Attendance audit creation.
+
+## Backend integration tests
+
+Test:
+
+- Faculty creates a session.
+- Faculty starts a session.
+- Backend generates a QR token.
+- Student scans a valid token.
+- Student receives a successful response.
+- Student scans the same token again.
+- Duplicate attendance is rejected.
+- Student scans an expired token.
+- Student scans after session closure.
+- Unauthorized faculty accesses another class.
+- Mentor accesses an unassigned class.
+- HOD accesses department reports.
+- Admin updates attendance policy.
+
+## Frontend tests
+
+Test:
+
+- QR scanner opens.
+- Camera permission handling.
+- QR scanning success.
+- Error messages.
+- QR refresh countdown.
+- Attendance dashboard rendering.
+- Role-based navigation.
+- Attendance history.
+- Mobile responsiveness.
+
+## Security tests
+
+Verify:
+
+- Token replay protection.
+- Rate limiting.
+- Concurrent duplicate requests.
+- Unauthorized student ID injection.
+- Unauthorized session access.
+- Expired session rejection.
+- Token tampering rejection.
+
+---
+
+# 22. DEVELOPMENT PHASE BREAKDOWN
+
+Build Phase 2 in the following development order.
+
+## Sprint 1 — Database and Backend Foundation
+
+- Inspect Phase 1 codebase.
+- Design attendance schema.
+- Create Flyway migrations.
+- Implement session entities.
+- Implement attendance entities.
+- Implement repositories.
+- Implement attendance services.
+- Implement role and assignment checks.
+
+Deliverable: Functional backend foundation.
+
+## Sprint 2 — Dynamic QR Engine
+
+- Implement secure token generation.
+- Implement token expiry.
+- Implement QR rotation.
+- Implement QR status endpoint.
+- Implement session lifecycle.
+- Test token reuse by multiple eligible students.
+- Test expiry and invalidation.
+
+Deliverable: Working dynamic QR engine.
+
+## Sprint 3 — Faculty Attendance Portal
+
+- Create session form.
+- Display QR code.
+- Implement countdown.
+- Implement live attendance count.
+- Implement student list.
+- Implement session closing.
+- Implement session history.
+
+Deliverable: Faculty can run a complete QR attendance session.
+
+## Sprint 4 — Student QR Scanner
+
+- Implement camera scanner.
+- Integrate scan API.
+- Implement backend validation.
+- Implement success and error screens.
+- Implement duplicate prevention.
+- Test on mobile browsers.
+
+Deliverable: Students can scan and record attendance.
+
+## Sprint 5 — Dashboards and Attendance Analytics
+
+- Student attendance dashboard.
+- Faculty dashboard.
+- Mentor dashboard.
+- HOD dashboard.
+- Attendance calculation engine.
+- Shortage identification.
+- Subject-wise charts.
+
+Deliverable: Complete attendance visibility across roles.
+
+## Sprint 6 — Corrections, Reports and Security
+
+- Manual attendance entry.
+- Attendance correction workflow.
+- Audit history.
+- Excel/CSV exports.
+- Security testing.
+- Edge-case testing.
+- Responsive design testing.
+- Deployment readiness.
+
+Deliverable: Production-ready Phase 2 candidate.
+
+---
+
+# 23. IMPLEMENTATION RULES
+
+Follow these rules throughout development:
+
+1. Inspect the existing Phase 1 project before changing anything.
+2. Do not recreate authentication.
+3. Do not create duplicate student, faculty, subject, or section tables.
+4. Do not break existing Phase 1 APIs.
+5. Use the existing role system.
+6. Use the existing academic structure.
+7. Use database migrations for schema changes.
+8. Implement real backend functionality.
+9. Do not use mock data as final functionality.
+10. Do not hardcode student names or attendance percentages.
+11. Do not trust frontend validation.
+12. Do not store passwords or secrets in QR payloads.
+13. Do not use a static QR code.
+14. Do not invalidate a QR token after one successful student scan.
+15. Do not allow students to mark themselves present manually.
+16. Do not allow unauthorized faculty to manage other classes.
+17. Do not make camera access mandatory for other parts of the application.
+18. Do not silently overwrite attendance.
+19. Maintain audit history for all attendance changes.
+20. Keep all configuration values environment-driven or admin-configurable.
+21. Build reusable frontend components.
+22. Provide loading, empty, success, and error states.
+23. Write meaningful automated tests.
+24. Keep the implementation modular and maintainable.
+25. Document all setup and deployment requirements.
+
+If an existing Phase 1 implementation conflicts with this prompt, inspect it first and propose the smallest safe change. Do not blindly overwrite existing working code.
+
+---
+
+# 24. ENVIRONMENT CONFIGURATION
+
+Add the following configuration where appropriate:
+
+```env
+# Application
+APP_ENV=development
+APP_BASE_URL=http://localhost:5173
+BACKEND_BASE_URL=http://localhost:8080
+
+# Database
+DATABASE_URL=
+DATABASE_USERNAME=
+DATABASE_PASSWORD=
+
+# Authentication
+JWT_SECRET=
+JWT_ACCESS_TOKEN_EXPIRY=
+JWT_REFRESH_TOKEN_EXPIRY=
+
+# QR Attendance
+QR_ROTATION_INTERVAL_SECONDS=20
+QR_TOKEN_VALIDITY_SECONDS=25
+ATTENDANCE_DEFAULT_WINDOW_MINUTES=5
+QR_TOKEN_SECRET=
+
+# Realtime
+ATTENDANCE_REALTIME_ENABLED=true
+
+# Security
+ATTENDANCE_SCAN_RATE_LIMIT=
+```
+
+These are placeholders. Use the existing Phase 1 configuration conventions where applicable.
+
+Never commit `.env` files or real credentials.
+
+Do not reuse a weak development secret in production.
+
+---
+
+# 25. REQUIRED DELIVERABLES
+
+At the end of Phase 2, provide:
+
+1. Complete updated source code.
+2. Database ER diagram.
+3. Flyway migration scripts.
+4. Backend attendance module.
+5. Dynamic QR token generation module.
+6. QR rotation implementation.
+7. Student web scanner.
+8. Faculty attendance portal.
+9. Mentor attendance portal.
+10. HOD attendance analytics.
+11. Admin attendance configuration.
+12. Attendance calculation service.
+13. Attendance correction and audit module.
+14. Attendance report export functionality.
+15. API documentation.
+16. Environment configuration template.
+17. Automated test suite.
+18. Deployment instructions.
+19. User guide for students.
+20. User guide for faculty.
+21. User guide for mentors and HOD.
+
+---
+
+# 26. PHASE 2 ACCEPTANCE CRITERIA
+
+Phase 2 is complete only when all of the following work:
+
+- Faculty can create an attendance session for an assigned class.
+- Faculty can start and close a session.
+- StudSRM generates a dynamic QR code.
+- QR refreshes every 20 seconds by default.
+- Tokens expire according to the configured validity.
+- Multiple eligible students can scan the same active token.
+- Students can scan using the website camera.
+- No native application is required.
+- Backend verifies every scan.
+- Attendance is recorded only after successful backend validation.
+- Duplicate attendance is prevented at the database level.
+- Students can view their own attendance.
+- Faculty can view their assigned classes' attendance.
+- Mentors can view and manage assigned-class attendance within their permissions.
+- HOD can view department attendance analytics.
+- Admin can configure attendance policies.
+- Attendance corrections are audited.
+- Attendance reports can be exported.
+- The application works on mobile and desktop browsers.
+- Phase 1 functionality remains intact.
+- No mock data is used for actual attendance operations.
+- Security and integration tests pass.
+
+---
+
+# 27. FINAL DEVELOPMENT INSTRUCTION
+
+Begin by auditing the existing Phase 1 repository.
+
+Before coding, produce:
+
+1. Current architecture analysis.
+2. Existing database schema analysis.
+3. Phase 2 integration plan.
+4. Proposed attendance ER diagram.
+5. API endpoint plan.
+6. Frontend page/component plan.
+7. Security and QR token design.
+8. Sprint-wise implementation checklist.
+
+Then implement Phase 2 incrementally.
+
+After each sprint:
+
+- Run backend tests.
+- Run frontend tests.
+- Verify database migrations.
+- Verify role permissions.
+- Verify existing Phase 1 functionality.
+- Report completed work.
+- Report unresolved issues.
+- Identify the next implementation step.
+
+Do not stop after generating a UI mockup or architecture document. Build the actual working application.
+
+**FINAL GOAL: Transform StudSRM into a reliable, secure, real-time QR-based attendance management platform where faculty conduct attendance sessions, students scan dynamic QR codes through the web portal, and mentors and HODs gain accurate attendance visibility—all within the existing StudSRM ecosystem.**
+
+Build it like a production-grade institutional SaaS platform, not a basic academic demonstration project.

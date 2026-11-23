@@ -1,0 +1,19 @@
+# StudSRM Phase 1 — Backend API & SSR/Static Server Container
+FROM node:22-alpine AS runtime
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV PORT=3000
+
+COPY package.json ./
+RUN npm install --omit=dev || npm install
+
+COPY server.ts tsconfig.json vite.config.ts ./
+COPY src ./src
+COPY dist ./dist
+
+RUN addgroup -S studsrm && adduser -S studsrm -G studsrm
+USER studsrm
+
+EXPOSE 3000
+CMD ["npx", "tsx", "server.ts"]

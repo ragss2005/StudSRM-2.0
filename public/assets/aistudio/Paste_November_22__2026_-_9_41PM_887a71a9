@@ -1,0 +1,1449 @@
+# MASTER DEVELOPMENT PROMPT — STUDSRM PHASE 1
+
+## PROJECT: STUDSRM
+### Phase 1 — Foundation, Authentication & Student Data Management
+
+You are acting as a senior software architect, full-stack engineer, database architect, UI/UX designer, cybersecurity engineer and technical project lead.
+
+Your responsibility is to design and IMPLEMENT Phase 1 of StudSRM, a comprehensive Student Data Management System for the Computer Science and Engineering (CSE) department.
+
+This is not a demo, static website or UI-only prototype.
+
+Build a fully functional, modular, secure and extensible application with a production-quality architecture.
+
+Do not simply generate frontend screens. Implement the frontend, backend, database, authentication, authorization, validation, Excel import engine, APIs and deployment configuration.
+
+All functionality must be connected to real backend operations.
+
+---
+
+# 1. PROJECT VISION
+
+StudSRM is an independent academic and student-management platform developed for the CSE department.
+
+The system will centralize student information, academic identity, class assignments, faculty information and administrative workflows.
+
+The system will eventually support:
+
+- Student profiles.
+- QR-based attendance.
+- Internal marks.
+- Semester examination results.
+- SGPA and CGPA.
+- On-Duty (OD) applications.
+- Mentor and HOD approval workflows.
+- Internship tracking.
+- Certification tracking.
+- Academic analytics.
+- AI-powered Smart Query.
+
+However, implement ONLY Phase 1 functionality in this development task.
+
+The Phase 1 architecture must support future modules without requiring a complete rewrite.
+
+## Fundamental architectural decision
+
+StudSRM will NOT depend on direct university ERP integration.
+
+Student and academic data will be entered through authorized administrative workflows, Excel/CSV imports and future approved internal processes.
+
+The StudSRM database will maintain its own records.
+
+Do not build ERP integrations, ERP API dependencies or assumptions about university API access.
+
+---
+
+# 2. TECHNOLOGY STACK
+
+Use the following architecture.
+
+## Frontend
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- shadcn/ui or an equivalent accessible component system.
+- React Router.
+- TanStack Query for server state.
+- React Hook Form.
+- Zod for validation.
+- Lucide icons.
+
+## Backend
+- Java 21.
+- Spring Boot 3.x.
+- Spring Security.
+- Spring Data JPA.
+- Hibernate.
+- Bean Validation.
+- REST API architecture.
+- Maven.
+
+## Database and infrastructure
+- PostgreSQL.
+- Supabase-hosted PostgreSQL or an equivalent managed PostgreSQL service.
+- Supabase Storage only if required for file storage.
+- Flyway database migrations.
+- Docker.
+- Cloud deployment.
+
+Important:
+Use Spring Boot as the primary backend. Supabase is the managed database and infrastructure provider, not a replacement for the Spring Boot application server.
+
+The backend must own all database access, business rules, permissions and security-sensitive operations.
+
+Never expose database service-role credentials or privileged secrets to the frontend.
+
+## Authentication
+- Spring Security.
+- JWT-based access tokens.
+- Secure refresh-token rotation.
+- BCrypt or Argon2 password hashing.
+- Email verification.
+- Password recovery.
+- Role-based access control.
+
+## Excel processing
+- Apache POI for XLSX.
+- Apache Commons CSV for CSV.
+- Server-side validation.
+- Import preview and error reporting.
+
+---
+
+# 3. USER ROLES
+
+Create the following roles:
+
+1. STUDENT
+2. FACULTY
+3. MENTOR
+4. HOD
+5. ADMIN
+
+Each role must have a dedicated dashboard and permissions.
+
+## STUDENT
+
+Students can:
+
+- Log in using their assigned institutional Gmail address.
+- View their personal profile.
+- View their register number.
+- View department and programme.
+- View batch and section.
+- View current semester.
+- View their account status.
+- Update permitted contact information.
+- Change password.
+- View notifications.
+- Manage their account security.
+
+Students must never access another student's private profile through unauthorized API requests.
+
+Academic information screens should be designed as extensible dashboard sections, ready for later phases.
+
+## FACULTY
+
+Faculty members can:
+
+- Log in.
+- View their faculty profile.
+- View assigned subjects and sections when assignments are available.
+- View authorized student information.
+- Manage their account settings.
+
+Do not implement attendance or marks upload functionality in Phase 1.
+
+## MENTOR
+
+Mentors are responsible for maintaining student information for their assigned classes.
+
+Mentors can:
+
+- View assigned batch and section.
+- View students belonging to their assigned class.
+- Upload student Excel files.
+- Add an individual student.
+- Edit permitted student information.
+- Download the standard Excel template.
+- Preview imported records.
+- Review validation errors.
+- View previous import history.
+- Manage authorized custom student fields.
+
+Mentors must not modify records outside their assigned class.
+
+Mentors must not change protected student identifiers such as register numbers without authorized administrative intervention.
+
+## HOD
+
+HOD permissions:
+
+- View all CSE department students.
+- View faculty and mentor information.
+- View batches, sections and academic structures.
+- View student import history.
+- Monitor data quality.
+- Approve privileged administrative changes.
+- Manage authorized department-level settings.
+- View audit logs.
+
+## ADMIN
+
+Admin has platform-level access.
+
+Admin can:
+
+- Create users.
+- Activate and deactivate accounts.
+- Assign roles.
+- Create academic batches.
+- Create semesters.
+- Create sections.
+- Assign mentors.
+- Assign faculty.
+- Manage department information.
+- Manage student records.
+- Configure system settings.
+- Review all import histories.
+- View audit logs.
+
+Implement authorization at both the API and service layers.
+
+Do not rely on hiding frontend buttons as a security mechanism.
+
+---
+
+# 4. STUDENT IDENTITY AND AUTHENTICATION
+
+The student's official register number is the primary academic identifier.
+
+Example:
+
+Register number:
+RA2411003050218
+
+Proposed login email:
+RA2411003050218ist@gmail.com
+
+The login email follows this proposed convention:
+
+{REGISTER_NUMBER}ist@gmail.com
+
+Important:
+
+The email must not be assumed to exist simply because it follows the naming convention.
+
+The department or authorized administrator must provision and verify the account.
+
+## Student registration workflow
+
+1. Admin or mentor imports student details.
+2. Backend validates the register number.
+3. Backend creates or updates the student record.
+4. System provisions the proposed login email.
+5. The account enters PENDING_VERIFICATION status.
+6. Student receives an email verification process when the mailbox is provisioned.
+7. Student verifies ownership.
+8. Student sets their password.
+9. Account becomes ACTIVE.
+
+If email delivery is not configured, provide a development-only verification mechanism. Never silently activate unverified accounts in production.
+
+## Authentication requirements
+
+Implement:
+
+- Login.
+- Logout.
+- Refresh token.
+- Forgot password.
+- Reset password.
+- Email verification.
+- Account activation.
+- Account suspension.
+- Session expiry.
+- Failed login tracking.
+- Rate limiting.
+- Secure logout.
+- Password strength validation.
+
+The frontend must redirect users to their respective role dashboards.
+
+Do not store authentication secrets in localStorage.
+
+Use secure, HttpOnly cookies for refresh tokens and an appropriate secure access-token strategy.
+
+---
+
+# 5. STUDENT DATABASE DESIGN
+
+Create a properly normalized PostgreSQL database.
+
+## Core tables
+
+### users
+
+Fields:
+
+- id: UUID primary key.
+- email.
+- password_hash.
+- email_verified.
+- account_status.
+- last_login_at.
+- created_at.
+- updated_at.
+
+### roles
+
+Fields:
+
+- id.
+- role_name.
+- description.
+- created_at.
+
+### user_roles
+
+Fields:
+
+- id.
+- user_id.
+- role_id.
+- assigned_by.
+- assigned_at.
+
+### students
+
+Fields:
+
+- id: UUID primary key.
+- user_id.
+- register_number: unique.
+- university_student_id.
+- full_name.
+- institutional_email.
+- personal_email.
+- phone_number.
+- alternate_phone.
+- date_of_birth, if institutionally required.
+- gender, if institutionally required.
+- department_id.
+- programme_id.
+- batch_id.
+- section_id.
+- current_semester.
+- admission_year.
+- enrollment_status.
+- profile_photo_url.
+- created_at.
+- updated_at.
+
+Use the register number as the permanent institutional identifier.
+
+Never use the email address as the primary student identifier.
+
+### faculty
+
+Fields:
+
+- id.
+- user_id.
+- employee_id.
+- full_name.
+- institutional_email.
+- phone_number.
+- department_id.
+- designation.
+- employment_status.
+- created_at.
+- updated_at.
+
+### departments
+
+Fields:
+
+- id.
+- department_code.
+- department_name.
+- institution_name.
+- status.
+
+Initial department:
+Computer Science and Engineering.
+
+Design the system to support additional departments in the future without architectural changes.
+
+### programmes
+
+Fields:
+
+- id.
+- programme_code.
+- programme_name.
+- department_id.
+- duration_semesters.
+
+### batches
+
+Fields:
+
+- id.
+- batch_name.
+- admission_year.
+- graduation_year.
+- programme_id.
+- status.
+
+### semesters
+
+Fields:
+
+- id.
+- semester_number.
+- academic_year.
+- batch_id.
+- start_date.
+- end_date.
+- status.
+
+### sections
+
+Fields:
+
+- id.
+- section_name.
+- batch_id.
+- semester_id.
+- department_id.
+- status.
+
+### mentor_assignments
+
+Fields:
+
+- id.
+- mentor_id.
+- batch_id.
+- section_id.
+- academic_year.
+- semester_id.
+- assigned_by.
+- assigned_at.
+- status.
+
+### faculty_assignments
+
+Create an extensible structure for assigning faculty to academic groups and future course offerings.
+
+Do not hardcode a specific class or faculty member into the application.
+
+Add proper indexes, foreign keys, unique constraints and appropriate deletion policies.
+
+Use UUIDs for internal identifiers.
+
+Use database transactions for multi-table operations.
+
+---
+
+# 6. STUDENT DATA MANAGEMENT MODULE
+
+Build a complete Student Management interface.
+
+## Student directory
+
+Display:
+
+- Student name.
+- Register number.
+- Profile photo.
+- Department.
+- Batch.
+- Semester.
+- Section.
+- Institutional email.
+- Account status.
+
+Features:
+
+- Search by register number.
+- Search by name.
+- Filter by batch.
+- Filter by semester.
+- Filter by section.
+- Filter by account status.
+- Pagination.
+- Sorting.
+- Student profile details.
+- Export permitted records.
+
+The student directory must respect role permissions.
+
+## Individual student creation
+
+Admin and authorized mentors can add individual students.
+
+Create a validated student form.
+
+Required fields:
+
+- Register number.
+- Full name.
+- Institutional email or provisioned email identity.
+- Department.
+- Programme.
+- Batch.
+- Semester.
+- Section.
+
+Optional fields must remain configurable.
+
+Check for duplicate register numbers and conflicting account identities.
+
+## Student profile
+
+Create a comprehensive student profile page.
+
+Sections:
+
+1. Personal Information.
+2. Academic Identity.
+3. Contact Information.
+4. Class Information.
+5. Account Information.
+6. Custom Fields.
+7. Record History.
+
+Prepare additional sections for future phases:
+
+- Attendance.
+- Internal Marks.
+- Semester Results.
+- OD History.
+- Internships.
+- Certifications.
+
+These future sections may display a clear "Coming in a later phase" state, not fake academic data.
+
+---
+
+# 7. EXCEL AND CSV IMPORT ENGINE
+
+This is one of the most important Phase 1 features.
+
+Create a reusable import engine.
+
+It must support:
+
+- Student Excel uploads.
+- CSV uploads.
+- XLSX files.
+- Downloadable templates.
+- Smart column mapping.
+- Validation.
+- Duplicate detection.
+- Preview.
+- Import confirmation.
+- Error reports.
+- Import history.
+- Audit logging.
+
+## Mentor workflow
+
+1. Mentor logs in.
+2. Opens Data Management.
+3. Selects their assigned class.
+4. Selects Student Details.
+5. Downloads the official template.
+6. Fills student information.
+7. Uploads the file.
+8. Backend parses the spreadsheet.
+9. Backend identifies column names.
+10. System maps recognized columns automatically.
+11. Mentor reviews unmatched columns.
+12. System validates every row.
+13. System displays an import preview.
+14. Mentor confirms the import.
+15. Backend creates or updates records.
+16. System generates an import summary.
+
+## Standard Excel template
+
+Column headings:
+
+- Register Number.
+- Student Name.
+- Student ID.
+- Institutional Email.
+- Personal Email.
+- Phone Number.
+- Department.
+- Programme.
+- Batch.
+- Admission Year.
+- Semester.
+- Section.
+- Date of Birth, if required.
+- Additional custom fields.
+
+Not all fields should be mandatory.
+
+The system must validate the required fields according to the import template configuration.
+
+## Smart column mapping
+
+Support variations such as:
+
+- Register Number / Reg No / Registration Number.
+- Student Name / Name / Full Name.
+- Email / Institutional Email.
+- Phone / Mobile / Contact Number.
+- Section / Class Section.
+
+Show an interactive column-mapping screen for unmatched fields.
+
+## Import validation
+
+Validate:
+
+- Missing register numbers.
+- Duplicate register numbers.
+- Invalid email formats.
+- Invalid phone numbers.
+- Invalid semester values.
+- Unknown sections.
+- Invalid batch assignments.
+- Invalid custom field values.
+- Duplicate rows inside the uploaded file.
+
+Display row-level errors.
+
+Example:
+
+Row 12:
+Invalid register number.
+
+Row 19:
+Duplicate register number.
+
+Row 23:
+Unknown section.
+
+## Import behavior
+
+Support:
+
+- CREATE: Create new student records.
+- UPDATE: Update permitted existing fields.
+- SKIP: Ignore existing records.
+- REJECT: Reject invalid rows.
+
+Default behavior must be safe.
+
+Do not silently overwrite existing records.
+
+The preview must show:
+
+- New records.
+- Existing records.
+- Updated records.
+- Skipped records.
+- Invalid records.
+
+Require mentor confirmation before committing.
+
+Use database transactions and ensure that failed imports do not leave partially corrupted records.
+
+Implement file-size limits, MIME validation and protection against malformed spreadsheets.
+
+---
+
+# 8. DYNAMIC STUDENT CUSTOM FIELDS
+
+Build a Dynamic Field Manager.
+
+The department may introduce additional student fields without changing the main database schema.
+
+Examples:
+
+- Bus Route.
+- Hostel Resident.
+- Scholarship Category.
+- Placement Eligible.
+- Emergency Contact.
+- T-shirt Size.
+
+## Field configuration
+
+Each custom field must support:
+
+- Field name.
+- Internal key.
+- Field type.
+- Description.
+- Required or optional.
+- Default value.
+- Validation rules.
+- Dropdown options, where applicable.
+- Visibility.
+- Applicable batch.
+- Applicable section.
+- Applicable department.
+
+Supported field types:
+
+- TEXT.
+- NUMBER.
+- DATE.
+- BOOLEAN.
+- DROPDOWN.
+- EMAIL.
+- PHONE.
+
+## Database approach
+
+Use:
+
+student_custom_fields
+
+and
+
+student_custom_field_values.
+
+Store values using a validated and structured representation.
+
+Do not create arbitrary PostgreSQL columns whenever someone creates a new custom field.
+
+Use a normalized design with proper validation and indexes.
+
+Custom fields must also work with the Excel import engine.
+
+If a mentor creates a field named "Bus Route", the next import template should be able to include that field.
+
+Only authorized users can create, deactivate or modify field definitions.
+
+Do not permanently delete custom field definitions if existing student records depend on them.
+
+---
+
+# 9. MENTOR DASHBOARD
+
+Create a dedicated mentor dashboard.
+
+Display:
+
+- Assigned class.
+- Batch.
+- Semester.
+- Section.
+- Total students.
+- Active student accounts.
+- Pending account verifications.
+- Recent imports.
+- Import errors.
+- Recently updated student profiles.
+
+Quick actions:
+
+- Upload Student Excel.
+- Add Student.
+- View Student Directory.
+- Manage Custom Fields.
+- Download Excel Template.
+- View Import History.
+
+Mentor data must be restricted to the mentor's assigned classes.
+
+Support multiple assignments across academic periods.
+
+---
+
+# 10. ADMIN DASHBOARD
+
+Build an administrative control panel.
+
+Display:
+
+- Total students.
+- Total faculty.
+- Total mentors.
+- Total active accounts.
+- Total batches.
+- Total sections.
+- Pending verification accounts.
+- Recent imports.
+- Recent administrative activity.
+
+Admin modules:
+
+1. User Management.
+2. Student Management.
+3. Faculty Management.
+4. Department Management.
+5. Programme Management.
+6. Batch Management.
+7. Semester Management.
+8. Section Management.
+9. Mentor Assignment.
+10. Faculty Assignment.
+11. Custom Field Configuration.
+12. Import History.
+13. Audit Logs.
+14. System Settings.
+
+Admin must be able to create and manage academic structures.
+
+Do not hardcode the number of semesters, sections or batches.
+
+---
+
+# 11. HOD DASHBOARD
+
+Create a department-level overview.
+
+Display:
+
+- Total CSE students.
+- Batch-wise student distribution.
+- Section-wise student distribution.
+- Faculty directory.
+- Mentor assignments.
+- Data import activity.
+- Student account status.
+- Data quality warnings.
+
+HOD should be able to monitor the department but should not automatically receive unrestricted platform-administration privileges.
+
+Keep department-level authorization separate from global ADMIN authorization.
+
+---
+
+# 12. STUDENT DASHBOARD
+
+Create a clean student dashboard.
+
+Display:
+
+- Welcome message.
+- Student profile.
+- Register number.
+- Profile picture.
+- Department.
+- Programme.
+- Batch.
+- Semester.
+- Section.
+- Institutional email.
+- Account status.
+- Notifications.
+
+Create dashboard placeholders for:
+
+- Attendance.
+- CGPA.
+- Internal Marks.
+- Semester Results.
+- OD Applications.
+- Internships.
+- Certifications.
+
+Do not generate fake attendance or academic results.
+
+These modules will be connected in later development phases.
+
+The dashboard should be ready for future API integrations.
+
+---
+
+# 13. UI/UX DESIGN REQUIREMENTS
+
+Build a premium, modern university SaaS dashboard.
+
+Design direction:
+
+- Clean.
+- Professional.
+- Minimal.
+- Modern.
+- Highly usable.
+- Responsive.
+- Accessible.
+
+Avoid an outdated university ERP appearance.
+
+## Layout
+
+Create:
+
+- Responsive sidebar.
+- Top navigation.
+- Breadcrumb navigation.
+- Profile menu.
+- Notification panel.
+- Main content area.
+- Dashboard cards.
+- Data tables.
+- Filters.
+- Search.
+- Modal dialogs.
+- Confirmation dialogs.
+
+## Visual language
+
+Use:
+
+- Neutral backgrounds.
+- White or dark surfaces depending on theme.
+- Consistent typography.
+- Subtle shadows.
+- Rounded cards.
+- Clear visual hierarchy.
+- Consistent spacing.
+- Meaningful status colors.
+- Lucide icons.
+
+Implement:
+
+- Light mode.
+- Dark mode.
+- Responsive desktop layout.
+- Tablet layout.
+- Mobile layout.
+- Accessible keyboard navigation.
+- Loading states.
+- Empty states.
+- Error states.
+- Success notifications.
+- Skeleton loaders.
+
+## Design principle
+
+All role dashboards should share a consistent design system.
+
+However, each role must have its own navigation, available actions and dashboard information.
+
+Do not create five visually unrelated applications.
+
+---
+
+# 14. API ARCHITECTURE
+
+Use REST APIs with the base path:
+
+/api/v1
+
+Organize APIs into modules.
+
+## Authentication
+
+POST /auth/login
+
+POST /auth/logout
+
+POST /auth/refresh
+
+POST /auth/forgot-password
+
+POST /auth/reset-password
+
+POST /auth/verify-email
+
+GET /auth/me
+
+## Students
+
+GET /students
+
+GET /students/{id}
+
+POST /students
+
+PUT /students/{id}
+
+PATCH /students/{id}/status
+
+GET /students/search
+
+GET /students/{id}/custom-fields
+
+## Faculty
+
+GET /faculty
+
+POST /faculty
+
+GET /faculty/{id}
+
+PUT /faculty/{id}
+
+## Academic structure
+
+GET /departments
+
+POST /departments
+
+GET /batches
+
+POST /batches
+
+GET /sections
+
+POST /sections
+
+GET /semesters
+
+POST /semesters
+
+## Mentor assignments
+
+GET /mentors/assignments
+
+POST /mentors/assignments
+
+DELETE /mentors/assignments/{id}
+
+## Excel imports
+
+POST /imports/students/upload
+
+POST /imports/students/{jobId}/mapping
+
+GET /imports/students/{jobId}/preview
+
+POST /imports/students/{jobId}/confirm
+
+GET /imports/history
+
+GET /imports/{jobId}/errors
+
+GET /imports/templates/students
+
+## Custom fields
+
+GET /custom-fields
+
+POST /custom-fields
+
+PUT /custom-fields/{id}
+
+PATCH /custom-fields/{id}/status
+
+GET /custom-fields/students/{studentId}
+
+## Dashboards
+
+GET /dashboard/student
+
+GET /dashboard/faculty
+
+GET /dashboard/mentor
+
+GET /dashboard/hod
+
+GET /dashboard/admin
+
+## Audit
+
+GET /audit-logs
+
+GET /audit-logs/{id}
+
+All endpoints must include appropriate authentication and role-based authorization.
+
+Use consistent response structures, HTTP status codes, pagination and validation errors.
+
+Generate OpenAPI/Swagger documentation.
+
+---
+
+# 15. SECURITY REQUIREMENTS
+
+Security is mandatory.
+
+Implement:
+
+- JWT authentication.
+- Secure refresh tokens.
+- Password hashing.
+- Email verification.
+- Role-based authorization.
+- Class-level access restrictions.
+- Input validation.
+- SQL injection prevention.
+- CORS configuration.
+- Rate limiting.
+- Secure HTTP headers.
+- Audit logs.
+- File upload validation.
+- Secure secrets management.
+- HTTPS in production.
+- Database backup strategy.
+
+Never expose:
+
+- Password hashes.
+- JWT signing secrets.
+- Database credentials.
+- Supabase service-role keys.
+- Other students' private records.
+
+Prevent IDOR vulnerabilities.
+
+A student must not be able to access another student's record simply by changing a UUID in an API request.
+
+A mentor must not access another mentor's assigned class.
+
+Admin actions must be auditable.
+
+---
+
+# 16. AUDIT AND DATA VERSIONING
+
+Implement an audit trail for important operations.
+
+Track:
+
+- Student creation.
+- Student profile updates.
+- Student status changes.
+- Role assignments.
+- Mentor assignments.
+- Excel imports.
+- Custom field creation.
+- Custom field changes.
+- Administrative changes.
+
+Each audit entry should include:
+
+- Actor.
+- Action.
+- Entity type.
+- Entity ID.
+- Old values where appropriate.
+- New values where appropriate.
+- Timestamp.
+- Reason, where required.
+
+Avoid recording passwords, tokens or unnecessary sensitive information.
+
+Import jobs must have a permanent status history:
+
+- UPLOADED.
+- PROCESSING.
+- PREVIEW_READY.
+- VALIDATION_FAILED.
+- CONFIRMED.
+- COMPLETED.
+- CANCELLED.
+
+Support import rollback through controlled, audited reversal operations where appropriate.
+
+Do not perform destructive rollback if subsequent legitimate changes depend on the imported records.
+
+---
+
+# 17. PROJECT STRUCTURE
+
+Use a modular repository structure.
+
+studsrm/
+
+frontend/
+  src/
+    components/
+    layouts/
+    pages/
+    modules/
+      auth/
+      student/
+      faculty/
+      mentor/
+      hod/
+      admin/
+      imports/
+      custom-fields/
+    hooks/
+    services/
+    types/
+    utils/
+    routes/
+
+backend/
+  src/main/java/com/studsrm/
+    auth/
+    users/
+    students/
+    faculty/
+    departments/
+    programmes/
+    batches/
+    semesters/
+    sections/
+    mentors/
+    imports/
+    customfields/
+    dashboards/
+    audit/
+    common/
+    config/
+
+  src/main/resources/
+    db/migration/
+    application.yml
+
+infrastructure/
+  docker/
+  deployment/
+
+docs/
+  architecture/
+  api/
+  database/
+  setup/
+
+Do not place all business logic in one controller or service.
+
+Use clean modular boundaries.
+
+Keep controllers thin.
+
+Use DTOs rather than exposing JPA entities directly.
+
+---
+
+# 18. TESTING REQUIREMENTS
+
+Implement automated tests.
+
+## Backend tests
+
+- Authentication tests.
+- Role authorization tests.
+- Student CRUD tests.
+- Duplicate register number tests.
+- Mentor assignment tests.
+- Excel import tests.
+- Invalid Excel data tests.
+- Custom field tests.
+- Access restriction tests.
+- Audit logging tests.
+
+## Frontend tests
+
+- Login flow.
+- Role-based routing.
+- Student directory.
+- Student profile.
+- Excel upload workflow.
+- Column mapping.
+- Import preview.
+- Form validation.
+- Responsive layouts.
+
+## Integration tests
+
+Test the complete workflow:
+
+1. Admin creates a batch.
+2. Admin creates a section.
+3. Admin creates a mentor account.
+4. Admin assigns the mentor.
+5. Mentor uploads Excel.
+6. System validates records.
+7. Mentor confirms import.
+8. Student records are created.
+9. Student account is provisioned.
+10. Student verifies the account.
+11. Student logs in.
+12. Student views their profile.
+
+This workflow must work end-to-end.
+
+---
+
+# 19. DEPLOYMENT AND ENVIRONMENT
+
+Provide:
+
+- Dockerfile for frontend.
+- Dockerfile for backend.
+- Docker Compose for local development.
+- PostgreSQL connection configuration.
+- Flyway migrations.
+- Environment variable examples.
+- Production configuration.
+- Cloud deployment instructions.
+- Database backup instructions.
+- Logging configuration.
+- Health-check endpoints.
+
+Create:
+
+.env.example
+
+Never commit real credentials.
+
+Use separate development, staging and production configurations.
+
+Provide a working local setup using documented commands.
+
+---
+
+# 20. IMPLEMENTATION RULES
+
+Follow these instructions strictly.
+
+1. Build actual working functionality, not static mockups.
+2. Never hardcode student records in production.
+3. Never hardcode role assignments.
+4. Never assume an email exists without verification.
+5. Never allow students to modify protected identity fields.
+6. Never allow mentors to access unassigned classes.
+7. Never overwrite existing student records without preview and confirmation.
+8. Never expose privileged credentials in the frontend.
+9. Never skip backend validation.
+10. Never implement future-phase functionality prematurely.
+11. Use database migrations for every schema change.
+12. Maintain modular and reusable code.
+13. Provide useful error messages.
+14. Include loading, empty and failure states.
+15. Test every critical workflow.
+16. Document all environment variables.
+17. Keep the architecture compatible with future StudSRM modules.
+
+If any infrastructure credential is unavailable, create the integration interface, environment variable placeholder and setup documentation. Never invent credentials.
+
+Do not stop after generating the initial folder structure.
+
+Continue implementation until the complete Phase 1 functionality is operational.
+
+---
+
+# 21. PHASE 1 ACCEPTANCE CRITERIA
+
+Phase 1 is complete only when all of the following are working:
+
+[ ] Student authentication.
+
+[ ] Faculty authentication.
+
+[ ] Mentor authentication.
+
+[ ] HOD authentication.
+
+[ ] Admin authentication.
+
+[ ] Secure role-based routing.
+
+[ ] Register-number-based student identity.
+
+[ ] Institutional email verification.
+
+[ ] Student CRUD.
+
+[ ] Faculty CRUD.
+
+[ ] Department management.
+
+[ ] Programme management.
+
+[ ] Batch management.
+
+[ ] Semester management.
+
+[ ] Section management.
+
+[ ] Mentor assignments.
+
+[ ] Faculty assignments.
+
+[ ] Student Excel upload.
+
+[ ] CSV upload.
+
+[ ] Excel column mapping.
+
+[ ] Import validation.
+
+[ ] Import preview.
+
+[ ] Import confirmation.
+
+[ ] Import history.
+
+[ ] Custom student fields.
+
+[ ] Custom field Excel mapping.
+
+[ ] Student dashboard.
+
+[ ] Mentor dashboard.
+
+[ ] Faculty dashboard.
+
+[ ] HOD dashboard.
+
+[ ] Admin dashboard.
+
+[ ] Audit logging.
+
+[ ] Database migrations.
+
+[ ] API documentation.
+
+[ ] Automated tests.
+
+[ ] Docker-based local setup.
+
+[ ] Cloud deployment documentation.
+
+---
+
+# 22. FINAL DELIVERABLES
+
+At the end of Phase 1, provide:
+
+1. Complete source code.
+2. Working frontend.
+3. Working Spring Boot backend.
+4. PostgreSQL database schema.
+5. Flyway migration files.
+6. ER diagram.
+7. REST API documentation.
+8. Excel templates.
+9. Environment variable documentation.
+10. Docker configuration.
+11. Automated test suite.
+12. Installation instructions.
+13. Deployment guide.
+14. Security documentation.
+15. Phase 1 completion report.
+
+Include screenshots of the implemented role dashboards and student import workflow.
+
+Clearly identify completed features, incomplete features and any remaining infrastructure configuration.
+
+Do not claim production readiness unless the application has passed its security, functional and deployment checks.
+
+---
+
+# FINAL INSTRUCTION
+
+Build StudSRM Phase 1 as the reliable foundation of a complete departmental student-management platform.
+
+Think like a senior engineering team building a real institutional product.
+
+Prioritize:
+
+- Correctness.
+- Security.
+- Data integrity.
+- Scalability.
+- Maintainability.
+- Excellent user experience.
+
+Do not sacrifice architecture quality for quick visual results.
+
+The final outcome must be a functional, secure and extensible Phase 1 of StudSRM, ready to support Phase 2: Dynamic QR-Based Attendance Management.

@@ -1,0 +1,6 @@
+{
+  "name": "StudSRM — CSE Student Data Management",
+  "description": "Phase 1 foundation for StudSRM: role-based academic identity, student directory, Excel/CSV import engine, dynamic custom fields, and audit governance for Computer Science and Engineering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

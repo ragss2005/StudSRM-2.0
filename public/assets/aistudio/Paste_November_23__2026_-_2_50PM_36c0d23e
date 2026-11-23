@@ -1,0 +1,1983 @@
+# MASTER DEVELOPMENT PROMPT — STUDSRM PHASE 4
+## OD Management, Approval Workflows & Student Services Platform
+
+You are a senior software architect, full-stack engineer, workflow automation specialist, database architect, and UI/UX engineer.
+
+Your task is to develop **Phase 4 of StudSRM: a complete Online Duty (OD) Management and Student Services System**.
+
+This phase must integrate seamlessly with the existing StudSRM Phase 1, Phase 2, and Phase 3 implementations.
+
+Do not create a standalone OD application.
+
+Extend the existing codebase, database, authentication, role-based permissions, academic structure, attendance system, and student profiles.
+
+The objective is to replace the existing OD platform with a modern, secure, transparent, fully digital workflow inside StudSRM.
+
+Build real, database-backed functionality—not just UI mockups.
+
+---
+
+# 1. PROJECT CONTEXT
+
+**Project:** StudSRM  
+**Platform:** Web application  
+**Initial scope:** SRM CSE Department  
+**Primary users:** Students, Faculty, Mentors, HOD, Admin
+
+Existing modules:
+
+### Phase 1 — Foundation
+- Authentication.
+- Student and faculty profiles.
+- Student management.
+- Excel/CSV student imports.
+- Department, batch, semester, and section management.
+- Mentor and faculty assignments.
+- Role-based dashboards.
+
+### Phase 2 — Attendance
+- Dynamic QR attendance.
+- Faculty attendance sessions.
+- Student web QR scanner.
+- Subject-wise attendance.
+- Attendance percentage calculation.
+- Attendance correction.
+- Attendance history.
+- Attendance audit logs.
+
+### Phase 3 — Academic Performance
+- Internal marks.
+- CLA-1 and CLA-2.
+- Task 1, Task 2 and Task 3.
+- Semester results.
+- Grade scales.
+- SGPA and CGPA.
+- Academic performance dashboards.
+- Academic audit history.
+
+Phase 4 must use these existing modules as its data foundation.
+
+## Mandatory technology stack
+
+Reuse the existing project stack:
+
+- Frontend: React + TypeScript + Vite.
+- UI: Tailwind CSS + shadcn/ui.
+- Backend: Java 21 + Spring Boot 3.x.
+- Security: Spring Security + existing JWT authentication.
+- Database: PostgreSQL hosted through Supabase or an existing managed PostgreSQL service.
+- ORM: Spring Data JPA + Hibernate.
+- Migrations: Flyway.
+- File processing: Apache POI and Apache Commons CSV where needed.
+- File storage: Existing secure cloud storage integration or an approved private object-storage provider.
+- Notifications: Existing in-app notification infrastructure.
+- API: REST under `/api/v1`.
+- Deployment: Docker + cloud hosting.
+
+Spring Boot remains the application backend. Supabase provides managed PostgreSQL and optional storage.
+
+Do not introduce duplicate authentication systems, student tables, faculty tables, or academic structures.
+
+---
+
+# 2. PHASE 4 OBJECTIVES
+
+Build the following modules:
+
+## Module A — Online Duty Management
+
+- Student OD application.
+- Event and activity information.
+- Date and time selection.
+- Subject-wise attendance eligibility.
+- Supporting document upload.
+- Mentor review.
+- HOD review.
+- Final approval workflow.
+- OD status tracking.
+- Approved OD attendance treatment.
+- OD history.
+- OD reports.
+- Audit logs.
+
+## Module B — Approval Management
+
+- Role-based approval queues.
+- Mentor approval/rejection.
+- HOD approval/rejection.
+- Final approval according to configured department policy.
+- Reassignment of approval tasks.
+- Escalation.
+- Approval history.
+- Notifications.
+- Comments and remarks.
+
+## Module C — Student Services
+
+- Student service requests.
+- Certificate tracking.
+- Internship records.
+- Globalisation certificate tracking.
+- Document submissions.
+- Service request status.
+- Authorized faculty/admin updates.
+- Student activity history.
+
+## Module D — Notifications and Workflow Automation
+
+- Application submitted notifications.
+- Approval pending notifications.
+- Approval/rejection notifications.
+- Request clarification notifications.
+- Final status notifications.
+- Deadline reminders.
+- Escalation alerts.
+
+---
+
+# 3. OD MANAGEMENT — CORE WORKFLOW
+
+The OD system must replace the existing OD platform.
+
+The student should not need to use a separate website to apply for OD.
+
+## 3.1 Student OD application
+
+Create the route:
+
+`/student/od/apply`
+
+The application form must contain:
+
+### Student information
+
+Automatically retrieve:
+
+- Student name.
+- Register number.
+- Department.
+- Programme.
+- Batch.
+- Section.
+- Semester.
+- Mentor.
+- Institutional email.
+
+These fields should be read-only and retrieved from the authenticated student's profile.
+
+Do not ask students to re-enter their register number or personal details unnecessarily.
+
+### OD information
+
+Fields:
+
+- OD title.
+- OD category.
+- Event or activity name.
+- Organizing institution or organization.
+- Event description.
+- Event location.
+- Start date.
+- End date.
+- Start time.
+- End time.
+- Reason for requesting OD.
+- Subjects/classes affected.
+- Supporting documents.
+- Contact details of organizer, if required by policy.
+
+Suggested OD categories:
+
+- Technical Symposium.
+- Hackathon.
+- Workshop.
+- Conference.
+- Technical Competition.
+- Sports Event.
+- Cultural Event.
+- Placement Activity.
+- Internship or Research Activity.
+- College Representation.
+- Department Activity.
+- Other.
+
+Categories must be configurable by authorized administrators.
+
+### Supporting documents
+
+Allow students to upload:
+
+- Event invitation.
+- Participation confirmation.
+- Selection letter.
+- Official event circular.
+- Permission letter.
+- Other required documents.
+
+Support PDF and approved image formats.
+
+Validate:
+
+- File type.
+- File size.
+- File content where possible.
+- Upload authorization.
+
+Use private storage.
+
+Do not expose public document URLs.
+
+Documents must be accessible only to authorized users.
+
+---
+
+# 4. OD DATE AND TIME VALIDATION
+
+Allow:
+
+- Single-day OD.
+- Multiple-day OD.
+- Partial-day OD.
+- Configurable time-based OD.
+
+Validate:
+
+- Start date cannot be after end date.
+- Start time cannot be after end time for a single-day request.
+- Invalid past-date requests must follow configured department policy.
+- Duplicate or overlapping requests must be detected.
+- Student must be active.
+- Student must belong to the relevant semester and section.
+
+For multiple-day OD requests, calculate affected class sessions using the academic timetable if the timetable data is available.
+
+If a timetable is not available, allow authorized manual selection of affected sessions.
+
+Do not assume every working day contains the same subjects.
+
+---
+
+# 5. OD ATTENDANCE ELIGIBILITY ENGINE
+
+This is one of the most important features.
+
+Integrate the OD module with the Phase 2 attendance system.
+
+## 5.1 Default eligibility rule
+
+Initial department requirement:
+
+**The student should have at least 75% attendance in every applicable subject to qualify for OD.**
+
+This must be configurable by the department.
+
+Do not hardcode 75% throughout the codebase.
+
+## 5.2 Subject-wise eligibility
+
+When a student selects the OD dates:
+
+1. Identify the relevant semester.
+2. Identify the student's enrolled subjects.
+3. Identify affected class sessions.
+4. Retrieve current subject-wise attendance.
+5. Calculate attendance percentage for each applicable subject.
+6. Compare each subject against the configured minimum threshold.
+7. Generate the eligibility result.
+
+Example:
+
+| Subject | Attendance | Required | Eligibility |
+|---|---:|---:|---|
+| Computer Networks | 88% | 75% | Eligible |
+| Machine Learning | 81% | 75% | Eligible |
+| Database Systems | 72% | 75% | Below threshold |
+| Operating Systems | 91% | 75% | Eligible |
+
+If any applicable subject is below the configured threshold, the application must follow the exception workflow.
+
+Do not use overall attendance percentage as a replacement for subject-wise eligibility.
+
+## 5.3 Eligibility result
+
+Display:
+
+- Overall eligibility.
+- Subject-wise attendance.
+- Required attendance percentage.
+- Current attendance percentage.
+- Subjects below threshold.
+- Explanation of the eligibility decision.
+
+Possible eligibility states:
+
+- `ELIGIBLE`
+- `NOT_ELIGIBLE`
+- `EXCEPTION_REQUIRED`
+- `PENDING_DATA`
+- `MANUAL_REVIEW_REQUIRED`
+
+## 5.4 Important attendance rules
+
+- Use the existing Phase 2 attendance source of truth.
+- Do not duplicate attendance records.
+- Do not modify attendance simply because an OD application is submitted.
+- Do not treat a pending OD application as approved attendance.
+- Do not assume an approved OD automatically counts as present.
+- Approved OD attendance treatment must follow the configured official department policy.
+
+---
+
+# 6. OD EXCEPTION WORKFLOW
+
+If a student is below the 75% threshold in one or more applicable subjects, do not simply block the application.
+
+Provide the configured mentor exception route.
+
+Display:
+
+"Your attendance is below the required threshold in one or more subjects. You may submit this application for mentor review."
+
+The student can submit the application for exceptional consideration.
+
+The mentor must be able to:
+
+- View all subject-wise attendance.
+- View subjects below the threshold.
+- View OD reason.
+- View event details.
+- View supporting documents.
+- Add remarks.
+- Approve for further review.
+- Reject with a reason.
+- Request additional information.
+
+Important:
+
+Mentor approval does not automatically override the HOD's decision.
+
+An exception must be explicitly approved through the configured approval workflow.
+
+Record:
+
+- Original eligibility result.
+- Subject-wise attendance snapshot.
+- Mentor remarks.
+- Exception reason.
+- Approval decision.
+- Timestamp.
+
+Preserve the eligibility snapshot so later attendance changes do not rewrite the original decision history.
+
+---
+
+# 7. OD APPROVAL WORKFLOW
+
+The initial approval hierarchy must be:
+
+**Student → Mentor → HOD → Final Approval**
+
+The final approval stage must be configurable.
+
+For example, the final approval may be assigned to an authorized department coordinator, HOD, or other designated authority according to department policy.
+
+Do not invent an additional mandatory authority without departmental confirmation.
+
+## 7.1 Workflow stages
+
+Implement:
+
+1. `DRAFT`
+2. `SUBMITTED`
+3. `PENDING_MENTOR`
+4. `MENTOR_APPROVED`
+5. `PENDING_HOD`
+6. `HOD_APPROVED`
+7. `PENDING_FINAL_APPROVAL`
+8. `APPROVED`
+9. `REJECTED`
+10. `NEEDS_INFORMATION`
+11. `CANCELLED`
+12. `EXPIRED`
+
+Use only the states required by the configured workflow.
+
+## 7.2 Mentor review
+
+Mentor sees:
+
+- Student details.
+- OD application.
+- Attendance eligibility.
+- Affected subjects.
+- Supporting documents.
+- Previous OD history.
+- Existing approval history.
+
+Mentor actions:
+
+- Approve and forward.
+- Reject.
+- Request additional information.
+- Add internal remarks.
+- Add remarks visible to the student.
+
+## 7.3 HOD review
+
+HOD sees:
+
+- Application information.
+- Mentor decision.
+- Attendance eligibility.
+- Mentor remarks.
+- Supporting documents.
+- Student academic context where authorized.
+
+HOD actions:
+
+- Approve and forward.
+- Reject.
+- Request additional information.
+- Record exceptional approval reason.
+- Add internal remarks.
+
+## 7.4 Final approval
+
+The designated final approver can:
+
+- Approve the OD.
+- Reject the OD.
+- Request clarification.
+- View the full approval history.
+
+When approved, update the application to `APPROVED`.
+
+Record the final approver, timestamp, and decision.
+
+## 7.5 Rejection rules
+
+Every rejection must include a reason.
+
+When rejected:
+
+- Record the rejecting authority.
+- Record the timestamp.
+- Preserve earlier approvals.
+- Notify the student.
+- Keep the application available in OD history.
+
+Never delete rejected applications.
+
+## 7.6 Request additional information
+
+If clarification is required:
+
+- Change status to `NEEDS_INFORMATION`.
+- Record the requester's remarks.
+- Notify the student.
+- Allow the student to respond.
+- Allow supporting documents to be uploaded.
+- Resume the workflow from the appropriate approval stage.
+
+Do not restart the entire approval chain unless policy requires it.
+
+---
+
+# 8. OD APPLICATION STATUS TRACKING
+
+Create:
+
+`/student/od/my-applications`
+
+Students should see all OD applications.
+
+Display:
+
+- OD title.
+- Event name.
+- Date range.
+- Application date.
+- Current status.
+- Current approval stage.
+- Mentor decision.
+- HOD decision.
+- Final approval.
+- Rejection reason where applicable.
+- Latest remarks.
+- Supporting documents.
+- Complete timeline.
+
+Create a visual progress tracker.
+
+Example:
+
+Student submitted → Mentor approved → HOD approved → Final approval pending.
+
+For rejected applications, show where and why the application was rejected.
+
+Students should never see private internal remarks that were not intended for them.
+
+---
+
+# 9. FACULTY AND MENTOR OD DASHBOARD
+
+Create:
+
+`/mentor/od`
+
+Mentor dashboard must display:
+
+- Pending applications.
+- Approved applications.
+- Rejected applications.
+- Applications requiring information.
+- Students below attendance threshold.
+- Upcoming approved OD events.
+- Recent OD activity.
+
+Provide:
+
+- Search by student name.
+- Search by register number.
+- Filter by date.
+- Filter by OD category.
+- Filter by status.
+- Filter by eligibility.
+- Sort by submission date.
+
+Mentor must only see assigned students.
+
+## Faculty access
+
+Ordinary faculty should not automatically have approval authority.
+
+If faculty is an assigned reviewer or designated authority, grant access through an explicit permission or assignment.
+
+Faculty may view relevant approved OD information for affected classes when authorized and necessary for academic coordination.
+
+---
+
+# 10. HOD OD DASHBOARD
+
+Create:
+
+`/hod/od`
+
+Display:
+
+- Total OD applications.
+- Pending mentor approvals.
+- Pending HOD approvals.
+- Pending final approvals.
+- Approved applications.
+- Rejected applications.
+- Applications below attendance threshold.
+- Applications requiring exceptions.
+- Upcoming OD events.
+- Category-wise statistics.
+- Batch-wise OD statistics.
+- Monthly OD trends.
+
+Provide filters:
+
+- Academic year.
+- Semester.
+- Batch.
+- Section.
+- Student.
+- Category.
+- Status.
+- Date range.
+
+HOD should be able to view complete application and approval histories.
+
+All HOD actions must be recorded.
+
+---
+
+# 11. ADMIN OD CONFIGURATION
+
+Create:
+
+`/admin/od/settings`
+
+Allow authorized administrators to configure:
+
+### Attendance eligibility
+
+- Minimum attendance threshold.
+- Subject-wise or policy-defined eligibility.
+- Exception workflow enabled/disabled.
+- Eligibility snapshot rules.
+
+### Approval workflow
+
+- Mentor review required.
+- HOD review required.
+- Final approval required.
+- Designated final approver role.
+- Optional escalation.
+- Approval deadline.
+- Reassignment permissions.
+
+### Application rules
+
+- Allowed OD categories.
+- Maximum application date range.
+- Minimum advance notice.
+- Past-date application policy.
+- Supporting document requirement.
+- Maximum upload size.
+- Allowed file formats.
+- Partial-day OD enabled/disabled.
+- Overlapping applications policy.
+
+### OD attendance treatment
+
+Configure how approved OD affects attendance.
+
+Possible policies:
+
+- Do not modify attendance.
+- Record OD as a separate status.
+- Count approved OD as present for specified calculations.
+- Count OD only for specified subjects or circumstances.
+
+The actual setting must follow official department policy.
+
+Never silently convert OD into PRESENT.
+
+### Important
+
+Store policy configurations in the database with version history.
+
+Do not require a code deployment for ordinary policy changes.
+
+---
+
+# 12. OD ATTENDANCE INTEGRATION
+
+Integrate approved OD records with the Phase 2 attendance module.
+
+Do not create a separate independent attendance database.
+
+When an OD is approved:
+
+1. Identify affected academic dates.
+2. Identify applicable subject sessions.
+3. Check whether attendance records already exist.
+4. Apply the configured OD policy.
+5. Create or update the appropriate attendance representation.
+6. Record the source as OD approval.
+7. Preserve the original attendance history.
+8. Generate audit logs.
+
+If the department policy requires OD to be represented as a separate status, use `OD`.
+
+Do not overwrite a genuine QR-marked `PRESENT` record.
+
+Do not convert a `PRESENT` record into `OD` without an explicit authorized policy and audit record.
+
+If an approved OD is cancelled or corrected:
+
+- Reconcile affected records.
+- Preserve previous values.
+- Record the change source.
+- Recalculate attendance summaries.
+
+Use transactions to avoid partial updates.
+
+---
+
+# 13. OD DOCUMENT MANAGEMENT
+
+Create a secure document management system.
+
+Support:
+
+- Event invitation.
+- Participation certificate.
+- Permission letter.
+- Selection confirmation.
+- Supporting evidence.
+- Other authorized documents.
+
+Each document should have:
+
+- Document ID.
+- Related OD application.
+- Original file name.
+- Storage reference.
+- MIME type.
+- File size.
+- Uploaded by.
+- Uploaded timestamp.
+- Document category.
+
+Requirements:
+
+- Private object storage.
+- Signed temporary access URLs.
+- File size limits.
+- MIME type validation.
+- Safe file names.
+- Malware scanning integration point where available.
+- Authorization checks before access.
+- Document access logs for sensitive records.
+
+Do not store public links to private OD documents.
+
+Do not expose storage service credentials to the frontend.
+
+---
+
+# 14. OD NOTIFICATION SYSTEM
+
+Integrate with the existing notification infrastructure.
+
+Notify students when:
+
+- Application submitted.
+- Mentor approves.
+- Mentor rejects.
+- Mentor requests additional information.
+- HOD approves.
+- HOD rejects.
+- Final approval is granted.
+- Final approval is rejected.
+- Application expires.
+- Supporting document is requested.
+
+Notify mentors when:
+
+- New application is submitted.
+- Student responds to a clarification request.
+- An application is reassigned.
+
+Notify HOD when:
+
+- Application reaches HOD stage.
+- An exception requires review.
+- An application is escalated.
+
+Notify final approvers when:
+
+- Application reaches the final approval stage.
+
+Each notification must link to the relevant application page.
+
+Do not expose sensitive information in notification previews.
+
+Prevent duplicate notifications for repeated events.
+
+---
+
+# 15. OD REPORTS AND EXPORTS
+
+Allow authorized users to export:
+
+- Daily OD applications.
+- Monthly OD applications.
+- Student-wise OD history.
+- Batch-wise OD summary.
+- Section-wise OD summary.
+- Category-wise OD summary.
+- Approved OD list.
+- Rejected OD list.
+- Pending approval list.
+- Attendance exception report.
+- Mentor-wise approval report.
+- HOD approval report.
+
+Formats:
+
+- XLSX.
+- CSV.
+- PDF.
+
+Report fields may include:
+
+- Student name.
+- Register number.
+- Department.
+- Batch.
+- Section.
+- OD title.
+- Category.
+- Event name.
+- Date range.
+- Application status.
+- Eligibility result.
+- Mentor decision.
+- HOD decision.
+- Final decision.
+- Approver timestamps.
+
+Apply strict role-based access to exported information.
+
+---
+
+# 16. STUDENT SERVICES MODULE
+
+Build a centralized Student Services section.
+
+Route:
+
+`/student/services`
+
+The objective is to let students track department-managed services and academic opportunities from one place.
+
+This should not attempt to recreate restricted university examination, fee payment, or ERP services.
+
+## 16.1 Service categories
+
+Create configurable service categories:
+
+- Internship Tracking.
+- Globalisation Certificates.
+- Technical Certifications.
+- Participation Certificates.
+- Workshop Records.
+- Conference Participation.
+- Research Activities.
+- Project Participation.
+- Department Requests.
+- Other Student Services.
+
+## 16.2 Student service request
+
+Students should be able to:
+
+- Select a service.
+- Submit required details.
+- Upload supporting documents.
+- View submission status.
+- Receive notifications.
+- View reviewer remarks.
+- Update requested information.
+- View completed service history.
+
+## 16.3 Service request statuses
+
+```text
+DRAFT
+SUBMITTED
+UNDER_REVIEW
+NEEDS_INFORMATION
+APPROVED
+REJECTED
+COMPLETED
+CANCELLED
+```
+
+Service categories may use customized workflows.
+
+## 16.4 Faculty and admin management
+
+Authorized faculty or admins can:
+
+- View service requests.
+- Review documents.
+- Update statuses.
+- Add remarks.
+- Request additional details.
+- Approve or reject requests.
+- Mark services completed.
+- Export reports.
+
+Use configurable permissions by service category.
+
+---
+
+# 17. INTERNSHIP TRACKING
+
+Create a dedicated internship tracking module.
+
+Route:
+
+`/student/services/internships`
+
+Students should be able to record:
+
+- Internship title.
+- Organization.
+- Internship type.
+- Internship mode.
+- Start date.
+- End date.
+- Duration.
+- Technology/domain.
+- Role.
+- Description.
+- Mentor or supervisor.
+- Offer letter.
+- Completion certificate.
+- Supporting documents.
+- Verification status.
+
+Internship types:
+
+- Industry Internship.
+- Research Internship.
+- Remote Internship.
+- On-site Internship.
+- University Internship.
+- Other.
+
+Statuses:
+
+- `DRAFT`
+- `SUBMITTED`
+- `UNDER_REVIEW`
+- `VERIFIED`
+- `REJECTED`
+- `COMPLETED`
+
+Authorized faculty or mentors can verify records.
+
+Students must not be able to mark their own internships as officially verified.
+
+Keep self-reported internship information distinct from verified records.
+
+---
+
+# 18. GLOBALISATION AND CERTIFICATION TRACKING
+
+Create a certificate tracking module.
+
+Route:
+
+`/student/services/certifications`
+
+Students should be able to add:
+
+- Certificate name.
+- Issuing organization.
+- Certification category.
+- Issue date.
+- Expiry date, if applicable.
+- Credential ID, if applicable.
+- Verification URL, if available.
+- Certificate document.
+- Description.
+
+Categories:
+
+- Globalisation Certificate.
+- Technical Certification.
+- Programming Certification.
+- Cloud Certification.
+- AI/ML Certification.
+- Professional Certification.
+- Language Certification.
+- Other.
+
+Verification statuses:
+
+- `PENDING_VERIFICATION`
+- `VERIFIED`
+- `REJECTED`
+- `EXPIRED`
+
+Faculty/mentor/admin can verify certificates according to permissions.
+
+Never claim that a certificate is authentic solely because a student uploaded a document.
+
+Provide a manual verification process and optional external verification URL field.
+
+---
+
+# 19. STUDENT SERVICES DASHBOARD
+
+Display:
+
+- Total service requests.
+- Pending requests.
+- Approved requests.
+- Completed requests.
+- Verified internships.
+- Pending internships.
+- Verified certifications.
+- Pending certifications.
+- Recent activity.
+
+Create separate tabs:
+
+- All Services.
+- Internships.
+- Certifications.
+- Globalisation Certificates.
+- Requests.
+- Completed Activities.
+
+Provide search, filtering, and date-based history.
+
+---
+
+# 20. DATABASE DESIGN
+
+Extend the existing PostgreSQL database.
+
+Reuse all existing student, faculty, academic, attendance, and authentication tables.
+
+Use Flyway migrations.
+
+## 20.1 `od_applications`
+
+Suggested fields:
+
+```text
+id
+student_id
+od_title
+od_category_id
+event_name
+organizer
+event_description
+event_location
+start_date
+end_date
+start_time
+end_time
+reason
+eligibility_status
+workflow_status
+academic_year_id
+semester_id
+submitted_at
+created_at
+updated_at
+```
+
+## 20.2 `od_application_subjects`
+
+Purpose: Preserve the subject-wise eligibility snapshot.
+
+```text
+id
+od_application_id
+subject_id
+attendance_percentage
+required_percentage
+eligibility_status
+total_classes
+attended_classes
+snapshot_created_at
+```
+
+## 20.3 `od_attachments`
+
+```text
+id
+od_application_id
+document_category
+file_name
+storage_reference
+mime_type
+file_size
+uploaded_by
+uploaded_at
+```
+
+## 20.4 `od_approval_steps`
+
+```text
+id
+od_application_id
+step_type
+assigned_to
+assigned_role
+status
+remarks
+is_student_visible
+decision_at
+created_at
+updated_at
+```
+
+## 20.5 `od_approval_history`
+
+```text
+id
+od_application_id
+approval_step_id
+action
+previous_status
+new_status
+remarks
+performed_by
+performed_at
+metadata
+```
+
+## 20.6 `od_categories`
+
+```text
+id
+category_name
+category_code
+description
+is_active
+requires_document
+created_at
+updated_at
+```
+
+## 20.7 `od_policies`
+
+```text
+id
+department_id
+minimum_attendance_percentage
+mentor_review_required
+hod_review_required
+final_approval_required
+final_approver_role
+exception_workflow_enabled
+od_attendance_policy
+max_application_days
+advance_notice_days
+policy_version
+is_active
+created_at
+updated_at
+```
+
+## 20.8 `od_attendance_links`
+
+Purpose: Track OD approvals linked to attendance records.
+
+```text
+id
+od_application_id
+attendance_record_id
+session_id
+student_id
+applied_policy
+previous_status
+new_status
+created_at
+```
+
+## 20.9 `student_service_categories`
+
+```text
+id
+category_name
+category_code
+description
+workflow_configuration
+is_active
+created_at
+updated_at
+```
+
+## 20.10 `student_service_requests`
+
+```text
+id
+student_id
+service_category_id
+title
+description
+status
+assigned_to
+submitted_at
+reviewed_at
+completed_at
+created_at
+updated_at
+```
+
+## 20.11 `student_service_documents`
+
+```text
+id
+service_request_id
+document_type
+file_name
+storage_reference
+mime_type
+file_size
+uploaded_by
+uploaded_at
+```
+
+## 20.12 `student_internships`
+
+```text
+id
+student_id
+organization
+internship_title
+internship_type
+mode
+start_date
+end_date
+duration
+domain
+role
+description
+verification_status
+submitted_at
+verified_by
+verified_at
+created_at
+updated_at
+```
+
+## 20.13 `student_certifications`
+
+```text
+id
+student_id
+certificate_name
+issuing_organization
+category
+issue_date
+expiry_date
+credential_id
+verification_url
+document_reference
+verification_status
+verified_by
+verified_at
+created_at
+updated_at
+```
+
+## 20.14 `student_service_audit_logs`
+
+```text
+id
+record_type
+record_id
+action
+previous_value
+new_value
+reason
+performed_by
+performed_at
+metadata
+```
+
+## 20.15 `approval_notifications`
+
+If existing notification infrastructure cannot support approval workflows, extend it appropriately.
+
+Store:
+
+```text
+id
+recipient_id
+application_id
+notification_type
+title
+message
+read_at
+created_at
+```
+
+Use appropriate foreign keys, indexes, unique constraints, and transactional operations.
+
+Adapt these models to the actual Phase 1–3 schema rather than blindly creating duplicate structures.
+
+---
+
+# 21. BACKEND API DESIGN
+
+Implement APIs under `/api/v1`.
+
+## 21.1 OD application APIs
+
+```http
+POST   /api/v1/od/applications
+GET    /api/v1/od/applications/my
+GET    /api/v1/od/applications/{id}
+PUT    /api/v1/od/applications/{id}
+POST   /api/v1/od/applications/{id}/submit
+POST   /api/v1/od/applications/{id}/cancel
+```
+
+## 21.2 OD eligibility APIs
+
+```http
+POST   /api/v1/od/eligibility/check
+GET    /api/v1/od/applications/{id}/eligibility
+```
+
+The backend must calculate eligibility from the authenticated student and actual attendance records.
+
+Never trust a frontend-provided attendance percentage.
+
+## 21.3 Approval APIs
+
+```http
+GET    /api/v1/od/approvals/pending
+GET    /api/v1/od/approvals/{applicationId}
+POST   /api/v1/od/approvals/{applicationId}/approve
+POST   /api/v1/od/approvals/{applicationId}/reject
+POST   /api/v1/od/approvals/{applicationId}/request-information
+POST   /api/v1/od/approvals/{applicationId}/respond
+POST   /api/v1/od/approvals/{applicationId}/reassign
+GET    /api/v1/od/approvals/{applicationId}/history
+```
+
+## 21.4 OD dashboards
+
+```http
+GET    /api/v1/od/student/overview
+GET    /api/v1/od/mentor/overview
+GET    /api/v1/od/hod/overview
+GET    /api/v1/od/admin/overview
+```
+
+## 21.5 OD policy APIs
+
+```http
+GET    /api/v1/od/policies
+PUT    /api/v1/od/policies
+GET    /api/v1/od/categories
+POST   /api/v1/od/categories
+PUT    /api/v1/od/categories/{id}
+```
+
+## 21.6 Student services APIs
+
+```http
+GET    /api/v1/student-services/categories
+POST   /api/v1/student-services/requests
+GET    /api/v1/student-services/requests/my
+GET    /api/v1/student-services/requests/{id}
+POST   /api/v1/student-services/requests/{id}/submit
+POST   /api/v1/student-services/requests/{id}/respond
+PATCH  /api/v1/student-services/requests/{id}/review
+```
+
+## 21.7 Internship APIs
+
+```http
+POST   /api/v1/student-services/internships
+GET    /api/v1/student-services/internships/my
+GET    /api/v1/student-services/internships/{id}
+PUT    /api/v1/student-services/internships/{id}
+POST   /api/v1/student-services/internships/{id}/submit
+POST   /api/v1/student-services/internships/{id}/verify
+```
+
+## 21.8 Certification APIs
+
+```http
+POST   /api/v1/student-services/certifications
+GET    /api/v1/student-services/certifications/my
+GET    /api/v1/student-services/certifications/{id}
+PUT    /api/v1/student-services/certifications/{id}
+POST   /api/v1/student-services/certifications/{id}/submit
+POST   /api/v1/student-services/certifications/{id}/verify
+```
+
+## 21.9 Reports
+
+```http
+GET    /api/v1/od/reports
+GET    /api/v1/student-services/reports
+```
+
+Implement additional endpoints as required.
+
+All APIs must enforce backend-side authentication, role permissions, record ownership, and audit logging.
+
+---
+
+# 22. FRONTEND ROUTES
+
+## Student pages
+
+```text
+/student/od
+/student/od/apply
+/student/od/my-applications
+/student/od/:applicationId
+/student/od/:applicationId/timeline
+
+/student/services
+/student/services/requests
+/student/services/requests/new
+/student/services/internships
+/student/services/internships/new
+/student/services/certifications
+/student/services/certifications/new
+```
+
+## Mentor pages
+
+```text
+/mentor/od
+/mentor/od/pending
+/mentor/od/:applicationId
+/mentor/od/history
+
+/mentor/services
+/mentor/services/internships
+/mentor/services/certifications
+```
+
+## Faculty pages
+
+```text
+/faculty/od
+/faculty/od/approved
+/faculty/od/calendar
+```
+
+Faculty visibility must be restricted to relevant assigned classes and explicit permissions.
+
+## HOD pages
+
+```text
+/hod/od
+/hod/od/pending
+/hod/od/:applicationId
+/hod/od/history
+/hod/od/reports
+
+/hod/services
+```
+
+## Admin pages
+
+```text
+/admin/od
+/admin/od/settings
+/admin/od/categories
+/admin/od/reports
+/admin/od/audit-logs
+
+/admin/student-services
+/admin/student-services/categories
+/admin/student-services/settings
+/admin/student-services/reports
+```
+
+Build reusable components:
+
+- OD application form.
+- Attendance eligibility card.
+- Subject-wise attendance table.
+- Application timeline.
+- Approval action panel.
+- Approval status badge.
+- Document uploader.
+- Document viewer.
+- Approval history table.
+- OD calendar.
+- Service request card.
+- Internship card.
+- Certification card.
+- Notification panel.
+- Report filters.
+
+---
+
+# 23. USER EXPERIENCE AND DESIGN
+
+The UI should feel like a premium institutional SaaS platform.
+
+Use the existing StudSRM design system.
+
+Include:
+
+- Consistent navigation.
+- Responsive layouts.
+- Clear application statuses.
+- Visual approval progress.
+- Accessible color contrast.
+- Professional typography.
+- Loading skeletons.
+- Empty states.
+- Error messages.
+- Success confirmations.
+- Mobile-friendly forms.
+- Document previews.
+- Clear validation messages.
+
+Use meaningful visual states:
+
+- Draft.
+- Submitted.
+- Pending.
+- Approved.
+- Rejected.
+- Needs information.
+- Completed.
+
+Do not rely only on colors to communicate status.
+
+Students must be able to understand the approval progress without contacting administrators.
+
+---
+
+# 24. WORKFLOW AUTOMATION
+
+Implement automated workflow operations.
+
+Examples:
+
+### New OD application
+
+1. Student submits.
+2. Backend validates eligibility.
+3. Application is assigned to the student's mentor.
+4. Mentor receives notification.
+5. Application appears in the mentor queue.
+
+### Mentor approval
+
+1. Mentor approves.
+2. Approval history is saved.
+3. Application moves to HOD review.
+4. HOD receives notification.
+
+### HOD approval
+
+1. HOD approves.
+2. Application moves to final approval if required.
+3. Final approver receives notification.
+
+### Final approval
+
+1. Final approver approves.
+2. Application becomes approved.
+3. Student receives notification.
+4. Configured OD attendance policy is applied.
+5. Relevant records are linked.
+6. Audit history is saved.
+
+### Rejection
+
+1. Authorized reviewer rejects.
+2. Rejection reason is mandatory.
+3. Application status changes.
+4. Student is notified.
+5. Application remains in history.
+
+All workflow transitions must be validated by the backend.
+
+Do not allow frontend code to arbitrarily change application status.
+
+Use transactional operations for state transitions.
+
+---
+
+# 25. SECURITY REQUIREMENTS
+
+Security is mandatory.
+
+Implement:
+
+- Existing StudSRM authentication.
+- Role-based authorization.
+- Object-level authorization.
+- Student ownership validation.
+- Mentor assignment validation.
+- HOD department scope.
+- Faculty permission checks.
+- Private document storage.
+- Secure temporary document URLs.
+- File type validation.
+- File size validation.
+- Rate limiting for sensitive actions.
+- CSRF protection where required.
+- Secure CORS.
+- Input validation.
+- Audit logging.
+- Secure error handling.
+- Environment-based secrets.
+
+Protect against:
+
+- Student viewing another student's OD request.
+- Unauthorized mentor approval.
+- Unauthorized HOD approval.
+- Direct API status manipulation.
+- Document URL leakage.
+- Uploading malicious files.
+- Duplicate approval actions.
+- Replaying workflow requests.
+- Changing attendance records without authorization.
+- Unauthorized service record verification.
+
+Never rely on frontend role checks alone.
+
+Every approval and service action must be validated on the backend.
+
+---
+
+# 26. FAILURE HANDLING AND EDGE CASES
+
+Handle:
+
+1. Student submits an OD request with incomplete details.
+2. Student uploads an invalid document.
+3. Attendance data is unavailable.
+4. Student is below the attendance threshold.
+5. Student's mentor assignment changes.
+6. Mentor is unavailable.
+7. Mentor attempts to approve an unassigned student.
+8. HOD attempts to approve an application not at the HOD stage.
+9. Final approver is not assigned.
+10. Student submits overlapping OD applications.
+11. OD dates overlap with cancelled classes.
+12. OD is approved after the event date.
+13. Student cancels an application after approval.
+14. Supporting document becomes unavailable.
+15. Notification delivery fails.
+16. Attendance update fails after OD approval.
+17. A correction changes an earlier OD decision.
+18. Student changes section or semester.
+19. Approval request is submitted twice.
+20. Two reviewers attempt conflicting decisions.
+
+For each scenario:
+
+- Preserve existing records.
+- Return a meaningful error.
+- Avoid partial updates.
+- Create audit logs for completed actions.
+- Allow authorized recovery where appropriate.
+
+If OD approval succeeds but attendance reconciliation fails, preserve the approved application and mark attendance reconciliation as pending for safe retry. Do not silently roll back the approval or partially update attendance.
+
+---
+
+# 27. TESTING REQUIREMENTS
+
+## Backend unit tests
+
+Test:
+
+- OD date validation.
+- OD category validation.
+- Subject-wise eligibility.
+- 75% default threshold.
+- Configurable attendance thresholds.
+- Mentor exception workflow.
+- Approval state transitions.
+- Final approval configuration.
+- Rejection requirements.
+- Document validation.
+- OD attendance reconciliation.
+- Service request workflows.
+- Internship verification.
+- Certification verification.
+
+## Backend integration tests
+
+Test:
+
+1. Student creates an OD application.
+2. Student submits an eligible OD application.
+3. Student submits an ineligible OD application.
+4. Mentor reviews an eligible application.
+5. Mentor handles an exception application.
+6. HOD approves.
+7. Final approver approves.
+8. Student sees the final status.
+9. Rejection requires a reason.
+10. Student cannot modify an approved application.
+11. Unauthorized mentor cannot approve.
+12. Unauthorized HOD cannot access another department's records.
+13. Approved OD applies the configured attendance policy.
+14. Duplicate approval is rejected.
+15. Service request can be submitted and reviewed.
+16. Internship verification is restricted.
+17. Certification verification is audited.
+
+## Frontend tests
+
+Test:
+
+- OD form.
+- Attendance eligibility display.
+- Document uploads.
+- Application timeline.
+- Mentor approval panel.
+- HOD approval panel.
+- Final approval panel.
+- Student services.
+- Internship submission.
+- Certification submission.
+- Notification display.
+- Mobile responsiveness.
+
+## Security tests
+
+Verify:
+
+- Student ownership.
+- Role permissions.
+- Approval stage enforcement.
+- File access restrictions.
+- Direct API access restrictions.
+- Duplicate action protection.
+- Document authorization.
+- Audit record creation.
+
+---
+
+# 28. DEVELOPMENT SPRINTS
+
+## Sprint 1 — OD Data Architecture
+
+- Inspect Phase 1–3 code.
+- Inspect attendance schema.
+- Design OD entities.
+- Design approval workflow.
+- Design eligibility snapshot.
+- Create Flyway migrations.
+- Implement OD services.
+
+Deliverable: OD backend foundation.
+
+## Sprint 2 — OD Application and Eligibility
+
+- Build OD form.
+- Implement date validation.
+- Integrate attendance eligibility.
+- Implement subject-wise eligibility.
+- Implement exception handling.
+- Implement private document upload.
+
+Deliverable: Students can submit real OD applications.
+
+## Sprint 3 — Approval Workflow
+
+- Implement mentor queue.
+- Implement mentor decisions.
+- Implement HOD queue.
+- Implement HOD decisions.
+- Implement configurable final approval.
+- Implement approval history.
+- Implement request-information flow.
+
+Deliverable: Complete approval workflow.
+
+## Sprint 4 — Attendance Integration and Notifications
+
+- Implement OD attendance policy.
+- Link approved OD to attendance.
+- Implement attendance reconciliation.
+- Implement notifications.
+- Implement reminders.
+- Implement approval escalation.
+
+Deliverable: Complete OD lifecycle.
+
+## Sprint 5 — OD Dashboards and Reports
+
+- Student OD dashboard.
+- Mentor OD dashboard.
+- HOD OD dashboard.
+- Admin configuration.
+- OD calendar.
+- Reports and exports.
+
+Deliverable: Complete OD management portal.
+
+## Sprint 6 — Student Services
+
+- Service category configuration.
+- Service request system.
+- Internship tracking.
+- Certification tracking.
+- Document verification.
+- Faculty/mentor/admin review.
+- Student service dashboard.
+
+Deliverable: Complete Student Services module.
+
+## Sprint 7 — Testing and Deployment
+
+- Integration testing.
+- Security testing.
+- Workflow testing.
+- Document access testing.
+- Attendance reconciliation testing.
+- Role permission testing.
+- Responsive UI testing.
+- Deployment documentation.
+
+Deliverable: Production-ready Phase 4 candidate.
+
+---
+
+# 29. ENVIRONMENT CONFIGURATION
+
+Reuse the existing project environment conventions.
+
+Example:
+
+```env
+# OD Module
+OD_MODULE_ENABLED=true
+OD_DEFAULT_ATTENDANCE_THRESHOLD=75
+OD_MENTOR_REVIEW_REQUIRED=true
+OD_HOD_REVIEW_REQUIRED=true
+OD_FINAL_APPROVAL_REQUIRED=true
+
+# Document Storage
+STUDENT_DOCUMENT_MAX_SIZE_MB=10
+STUDENT_DOCUMENT_STORAGE_PRIVATE=true
+
+# Notifications
+OD_NOTIFICATIONS_ENABLED=true
+
+# Workflow
+OD_APPROVAL_ESCALATION_ENABLED=false
+OD_APPROVAL_REMINDER_HOURS=24
+
+# Student Services
+STUDENT_SERVICES_ENABLED=true
+INTERNSHIP_TRACKING_ENABLED=true
+CERTIFICATION_TRACKING_ENABLED=true
+```
+
+These are example defaults.
+
+Use database-managed policies for values that administrators should change without redeployment.
+
+Do not store secrets in source code or commit `.env` files.
+
+---
+
+# 30. REQUIRED DELIVERABLES
+
+At the end of Phase 4, provide:
+
+1. Complete updated source code.
+2. Updated database ER diagram.
+3. Flyway migrations.
+4. OD application module.
+5. Subject-wise attendance eligibility engine.
+6. Mentor exception workflow.
+7. Mentor approval dashboard.
+8. HOD approval dashboard.
+9. Configurable final approval workflow.
+10. OD document management.
+11. OD attendance integration.
+12. Attendance reconciliation service.
+13. OD notifications.
+14. OD calendar.
+15. OD reporting and export system.
+16. Student Services module.
+17. Internship tracking module.
+18. Certification tracking module.
+19. Student service verification workflow.
+20. Audit history.
+21. API documentation.
+22. Automated test suite.
+23. Deployment instructions.
+24. Student user guide.
+25. Mentor user guide.
+26. HOD user guide.
+27. Admin configuration guide.
+
+---
+
+# 31. PHASE 4 ACCEPTANCE CRITERIA
+
+Phase 4 is complete only when:
+
+- Students can submit OD applications.
+- Student profile information is automatically populated.
+- Single-day, multiple-day, and configured partial-day requests work.
+- Subject-wise attendance eligibility is calculated from actual attendance data.
+- The default 75% threshold is configurable.
+- Students below the threshold can use the configured mentor exception workflow.
+- Mentors can approve, reject, or request information.
+- HOD can review and make authorized decisions.
+- Final approval is configurable.
+- Every decision is recorded.
+- Students can track application progress.
+- Supporting documents are stored privately.
+- Approved OD integrates with Phase 2 attendance according to configured policy.
+- OD does not silently overwrite QR attendance.
+- Attendance reconciliation failures can be safely retried.
+- Students can submit service requests.
+- Students can track internships and certifications.
+- Authorized reviewers can verify internship and certification records.
+- Reports can be exported.
+- All role permissions are enforced by the backend.
+- Existing Phase 1, Phase 2 and Phase 3 functionality remains intact.
+- Critical workflow and security tests pass.
+
+---
+
+# 32. IMPLEMENTATION RULES
+
+1. Inspect the complete existing codebase before implementation.
+2. Reuse Phase 1 authentication and roles.
+3. Reuse Phase 2 attendance records.
+4. Reuse Phase 3 academic structures.
+5. Do not create duplicate student or faculty entities.
+6. Do not create a separate attendance system for OD.
+7. Do not hardcode the 75% threshold throughout the codebase.
+8. Do not assume approved OD means present.
+9. Do not modify attendance when an application is merely submitted.
+10. Do not allow the frontend to control approval status.
+11. Do not skip the mentor exception workflow.
+12. Do not allow mentors to access unassigned students.
+13. Do not expose private supporting documents.
+14. Do not silently overwrite approved records.
+15. Do not delete rejected or cancelled application history.
+16. Preserve complete approval history.
+17. Preserve attendance eligibility snapshots.
+18. Make the final approval stage configurable.
+19. Use Flyway migrations.
+20. Use transactional workflow operations.
+21. Implement automated tests.
+22. Maintain all existing StudSRM functionality.
+23. Build real working features, not mockups.
+24. Document all workflow policies and setup steps.
+
+---
+
+# 33. FINAL DEVELOPMENT INSTRUCTION
+
+Begin with an audit of the existing Phase 1, Phase 2 and Phase 3 repositories.
+
+Before writing code, produce:
+
+1. Existing database analysis.
+2. OD application workflow diagram.
+3. Approval state transition diagram.
+4. Attendance eligibility calculation design.
+5. OD-to-attendance integration design.
+6. Database ER diagram.
+7. Role permission matrix.
+8. API endpoint plan.
+9. Frontend page/component plan.
+10. Student Services architecture.
+11. Sprint-wise development plan.
+
+Then implement incrementally.
+
+After every sprint:
+
+- Run backend tests.
+- Run frontend tests.
+- Verify database migrations.
+- Verify approval transitions.
+- Verify attendance calculations.
+- Verify role permissions.
+- Verify document access restrictions.
+- Verify existing StudSRM modules.
+- Report completed work and unresolved issues.
+
+Do not stop at static forms or dashboard designs.
+
+Build the actual working platform.
+
+**FINAL GOAL: Transform StudSRM into a complete digital OD and Student Services platform where students apply for duty leave, mentors and HODs process approvals, attendance eligibility is checked automatically, approved OD is reconciled according to department policy, and students manage internships, certifications, and department services from one unified portal.**
+
+Build it as a production-grade institutional SaaS platform.

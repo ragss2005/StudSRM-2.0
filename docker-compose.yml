@@ -1,0 +1,85 @@
+# StudSRM 2.0 Production Deployment Stack (App + PostgreSQL + Private Ollama LLM)
+# Usage:
+#   docker compose up -d --build
+#   docker compose exec ollama ollama pull qwen2.5:7b-instruct
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: studsrm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-studsrm}
+      POSTGRES_USER: ${PGUSER:-studsrm_admin}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-change_me_strong_password}
+    volumes:
+      - studsrm_pgdata:/var/lib/postgresql/data
+      - ./backend/src/main/resources/db/migration:/docker-entrypoint-initdb.d:ro
+    networks:
+      - studsrm-private
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-studsrm_admin} -d ${PGDATABASE:-studsrm}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: studsrm-ollama
+    restart: unless-stopped
+    # Kept strictly on the private Docker network — never exposed publicly
+    volumes:
+      - studsrm_ollama_models:/root/.ollama
+    networks:
+      - studsrm-private
+    environment:
+      OLLAMA_KEEP_ALIVE: "10m"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: studsrm-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-studsrm}
+      PGUSER: ${PGUSER:-studsrm_admin}
+      PGPASSWORD: ${PGPASSWORD:-change_me_strong_password}
+      JWT_SECRET: ${JWT_SECRET:?Set a 32+ char random JWT_SECRET}
+      QR_HMAC_SECRET: ${QR_HMAC_SECRET:?Set a 32+ char random QR_HMAC_SECRET}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b-instruct}
+      OLLAMA_TIMEOUT_MS: ${OLLAMA_TIMEOUT_MS:-15000}
+      OLLAMA_MAX_RETRIES: ${OLLAMA_MAX_RETRIES:-1}
+      SMART_QUERY_RATE_LIMIT: ${SMART_QUERY_RATE_LIMIT:-30}
+      REPORT_RETENTION_DAYS: ${REPORT_RETENTION_DAYS:-7}
+      ENABLE_DEMO_SEED: ${ENABLE_DEMO_SEED:-false}
+    networks:
+      - studsrm-private
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  studsrm-private:
+    driver: bridge
+
+volumes:
+  studsrm_pgdata:
+  studsrm_ollama_models:

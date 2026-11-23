@@ -1,0 +1,1523 @@
+# MASTER DEVELOPMENT PROMPT — STUDSRM PHASE 5
+## AI Intelligence, Smart Query, Advanced Analytics & Production Excellence
+
+**Project:** StudSRM 2.0  
+**Phase:** 5 of 5  
+**Phase Name:** Intelligence, Analytics & Production Enhancement  
+**Primary Goal:** Transform StudSRM into an intelligent, analytics-driven, secure and production-ready departmental student management platform.
+
+---
+
+# 1. YOUR ROLE
+
+Act as a senior AI architect, full-stack engineer, data engineer, UI/UX designer, cybersecurity engineer and DevOps engineer.
+
+You are working on **StudSRM**, a comprehensive Student Data Management System initially designed for the CSE department.
+
+Your responsibility is to implement Phase 5 on top of the existing Phases 1–4.
+
+This is not a fresh project. You must inspect the existing repository, understand the current architecture, database schema, APIs, authentication, authorization and frontend before making changes.
+
+**Do not rebuild existing features unnecessarily. Do not break working functionality. Extend the existing application.**
+
+---
+
+# 2. PROJECT CONTEXT
+
+StudSRM already contains the following modules:
+
+### Phase 1 — Foundation & Student Management
+- Student, faculty, mentor, HOD and admin accounts.
+- Role-based authentication and authorization.
+- Student profiles and academic information.
+- Excel/CSV student data import.
+- Mentor-to-student assignments.
+- Dynamic student custom fields.
+- Department, batch, section and semester management.
+- Audit logging.
+
+### Phase 2 — Dynamic QR Attendance
+- Faculty creates class attendance sessions.
+- Dynamic QR codes rotate every 20–30 seconds.
+- Students scan QR codes through the website camera scanner.
+- Server-side QR validation.
+- Duplicate attendance prevention.
+- Faculty and assigned mentors manage attendance.
+- Attendance percentage calculations.
+- Attendance correction audit history.
+
+### Phase 3 — Academic Performance
+Separate upload sections for:
+
+1. Student Details
+2. Internal Marks
+3. Semester Results
+
+Features include:
+- CLA-1 and CLA-2.
+- Task 1, Task 2 and Task 3.
+- Subject-wise internal marks.
+- Semester examination results.
+- Credits and grade points.
+- SGPA and CGPA calculations using configured grading rules.
+- Academic performance dashboards.
+
+### Phase 4 — OD & Student Services
+- Online OD applications.
+- Subject-wise attendance eligibility checks.
+- Default 75% attendance requirement.
+- Mentor exception workflow.
+- Mentor → HOD → configurable final approval.
+- Approval history and notifications.
+- Internship tracking.
+- Globalisation and certification tracking.
+- Student service requests.
+
+### Existing technology decisions
+
+Use the existing project stack. The target architecture is:
+
+| Layer | Technology |
+|---|---|
+| Frontend | React + TypeScript + Vite |
+| UI | Tailwind CSS + shadcn/ui |
+| Backend | Java 21 + Spring Boot 3 |
+| Database | PostgreSQL |
+| Database hosting | Supabase or existing managed PostgreSQL |
+| ORM | Spring Data JPA / Hibernate |
+| Migrations | Flyway |
+| Authentication | Spring Security + JWT |
+| AI inference | Ollama |
+| API | REST APIs |
+| Deployment | Docker + Cloud hosting |
+| File processing | Apache POI / Apache Commons CSV |
+
+Ollama is the AI inference engine. It does not replace Spring Boot, PostgreSQL or the existing authentication system.
+
+---
+
+# 3. PHASE 5 OBJECTIVES
+
+Implement the following major modules:
+
+1. AI Smart Query.
+2. Natural Language Student Data Search.
+3. Advanced Academic Analytics.
+4. Attendance Intelligence.
+5. Internship and Certification Intelligence.
+6. Placement Readiness Analytics.
+7. Automated Report Generation.
+8. Administrative Insights.
+9. Notifications and Smart Alerts.
+10. Production Security and Performance Optimization.
+11. Testing, Monitoring and Deployment Readiness.
+
+The application must remain fully functional even if the AI service is unavailable.
+
+---
+
+# 4. MODULE 1 — AI SMART QUERY
+
+## 4.1 Main objective
+
+Build a powerful natural-language query system that allows authorized users to ask questions about departmental student data.
+
+Users should not need to understand SQL, database tables or complex filtering options.
+
+They should simply type a question.
+
+Example:
+
+- Show third-year students who have completed a TCS certification.
+- Find students with attendance below 75%.
+- Show students who have not paid their tuition fees, if such authorized data has been imported into StudSRM.
+- List students with a CGPA above 8.5.
+- Find students who have completed internships.
+- Show students who have not completed their globalisation requirements.
+- Find students who have more than two pending OD applications.
+- Compare the academic performance of two sections.
+- Show students who are eligible for placement based on configured eligibility criteria.
+- Find students with no certifications.
+- List students with attendance below 80% in a particular subject.
+- Show the top 10 students in a selected semester.
+
+The system must return actual results from PostgreSQL, not answers invented by the language model.
+
+## 4.2 Smart Query interface
+
+Create a premium AI-powered interface.
+
+<Smart Query interface design requirements>
+
+- Large natural-language input field.
+- AI assistant icon.
+- Suggested query prompts.
+- Search history.
+- Recent queries.
+- Loading animation.
+- Streaming or progressive response presentation where supported.
+- Result summary.
+- Dynamic result table.
+- Filters and sorting.
+- Pagination.
+- Export results.
+- Clear query button.
+- Query explanation.
+- Error handling.
+- Empty-state design.
+
+Suggested interface:
+
+**Header:** StudSRM Intelligence
+
+**Subtitle:** Ask questions. Discover insights. Make better decisions.
+
+**Input placeholder:**
+
+"Ask anything about your department's student data..."
+
+Suggested prompt cards:
+
+- Academic Performance
+- Attendance Analysis
+- Internship Tracking
+- Certification Tracking
+- Placement Eligibility
+- Student Records
+
+The interface must be responsive and consistent with the existing StudSRM design system.
+
+## 4.3 AI query processing architecture
+
+Implement the following pipeline:
+
+User Question  
+→ Authentication Validation  
+→ Role and Permission Validation  
+→ Natural Language Understanding  
+→ Query Intent Classification  
+→ Structured Query Plan Generation  
+→ Query Plan Validation  
+→ Authorized Database Query  
+→ Result Processing  
+→ AI Explanation  
+→ Frontend Result Display
+
+The AI must never directly access the database.
+
+Use the AI model to understand the question and generate a structured query plan.
+
+Example user question:
+
+"Show third-year students with CGPA above 8.5 who have completed internships."
+
+Expected internal query plan:
+
+```json
+{
+  "intent": "FILTER_STUDENTS",
+  "filters": [
+    {
+      "field": "year_of_study",
+      "operator": "EQUALS",
+      "value": 3
+    },
+    {
+      "field": "cgpa",
+      "operator": "GREATER_THAN",
+      "value": 8.5
+    },
+    {
+      "field": "internship_status",
+      "operator": "EQUALS",
+      "value": "COMPLETED"
+    }
+  ],
+  "sort": {
+    "field": "cgpa",
+    "direction": "DESC"
+  },
+  "limit": 100
+}
+```
+
+This is an example of an internal structured representation. Implement a proper validated schema rather than relying on free-form model output.
+
+## 4.4 Structured query engine
+
+Build a query engine that converts validated query plans into safe database operations.
+
+Requirements:
+
+- Allowlisted database fields.
+- Allowlisted operators.
+- Parameterized queries.
+- Maximum result limits.
+- Pagination.
+- Query timeouts.
+- Read-only database access for AI query operations.
+- No arbitrary SQL execution.
+- No database modification through Smart Query.
+- No schema manipulation.
+- No access to unauthorized tables or columns.
+- Validate all generated filters and sort fields.
+- Reject unsupported query plans.
+
+Never execute model-generated SQL directly.
+
+Use a predefined query DSL or typed query specification with controlled repository/service methods.
+
+For example, permitted operators may include:
+
+- EQUALS
+- NOT_EQUALS
+- GREATER_THAN
+- LESS_THAN
+- GREATER_THAN_OR_EQUAL
+- LESS_THAN_OR_EQUAL
+- CONTAINS
+- IN
+- BETWEEN
+- IS_NULL
+- IS_NOT_NULL
+
+Only expose operators appropriate to each field type.
+
+## 4.5 Role-based AI permissions
+
+Smart Query must enforce the same permissions as the rest of StudSRM.
+
+**Student**
+- Can search their own academic records.
+- Can view their own attendance.
+- Can view their own internal marks and semester results.
+- Can view their own internships and certifications.
+- Cannot query other students' personal records.
+
+**Faculty**
+- Can query records belonging to their authorized subjects, classes or assigned responsibilities.
+- Can analyze their assigned students' academic performance.
+- Can view relevant attendance information.
+
+**Mentor**
+- Can query assigned students.
+- Can identify attendance shortages.
+- Can analyze academic performance.
+- Can identify pending student requirements.
+
+**HOD**
+- Can query department-wide records.
+- Can analyze class, batch and semester performance.
+- Can access authorized departmental analytics.
+
+**Admin**
+- Can access administrative analytics and operational information according to configured permissions.
+- Sensitive records must remain protected by explicit permissions.
+
+The backend must determine the user's permitted data scope. Never rely on frontend filtering or AI instructions for authorization.
+
+Apply row-level restrictions in the backend query service, even when a user manually modifies a request.
+
+## 4.6 AI response format
+
+For every query, return:
+
+1. Query interpretation.
+2. Number of matching records.
+3. Result table or summary.
+4. Filters applied.
+5. Explanation of how the result was obtained.
+6. Data freshness information where available.
+7. Export option if permitted.
+
+Example:
+
+**User:** Show students with attendance below 75%.
+
+**AI response:**
+
+"I found 18 students whose overall attendance is below 75%."
+
+Display:
+
+| Register Number | Student | Section | Attendance |
+|---|---|---|---|
+| RA2411003001 | Student A | A | 68% |
+| RA2411003002 | Student B | B | 72% |
+
+The example values are illustrative. Actual results must come from the database.
+
+Do not fabricate students, numbers, grades or records.
+
+If a question cannot be answered from available data, clearly explain which information is unavailable.
+
+## 4.7 Smart Query history
+
+Maintain query history with:
+
+- User ID.
+- Original question.
+- Query intent.
+- Structured query plan.
+- Execution status.
+- Execution duration.
+- Result count.
+- Timestamp.
+- Relevant audit metadata.
+
+Do not unnecessarily retain sensitive result data in query history.
+
+Users should be able to view and clear their own query history, subject to institutional audit-retention rules.
+
+---
+
+# 5. MODULE 2 — OLLAMA AI INTEGRATION
+
+## 5.1 AI architecture
+
+Integrate Ollama into the existing Spring Boot backend.
+
+Architecture:
+
+React Frontend  
+→ Spring Boot API  
+→ Smart Query Service  
+→ Ollama Service  
+→ Structured Query Plan  
+→ Query Validation Service  
+→ PostgreSQL  
+→ Result Processing  
+→ Ollama Explanation Service  
+→ React Frontend
+
+Ollama must never receive database credentials or unrestricted database access.
+
+## 5.2 Configuration
+
+Use environment variables.
+
+Example:
+
+```env
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=your-selected-model
+OLLAMA_TIMEOUT=60000
+OLLAMA_CONNECT_TIMEOUT=10000
+OLLAMA_MAX_RETRIES=2
+OLLAMA_ENABLED=true
+```
+
+Use configurable model selection.
+
+Do not hardcode a model name throughout the codebase.
+
+Before implementation:
+
+1. Check whether Ollama is installed.
+2. Verify that the Ollama server is reachable.
+3. Check whether the configured model exists.
+4. Verify inference capability.
+5. Implement a health-check endpoint.
+6. Provide a useful error if Ollama is unavailable.
+
+Use model capabilities suitable for structured JSON output and reliable instruction following. Benchmark the model against representative StudSRM queries before selecting it.
+
+## 5.3 Failure handling
+
+If Ollama is unavailable:
+
+- Do not crash the application.
+- Show an AI service unavailable message.
+- Allow normal student, faculty and administrative operations to continue.
+- Retry only within configured limits.
+- Record service health.
+- Provide a clear error message.
+
+Do not expose internal service addresses, prompts, credentials or stack traces to users.
+
+## 5.4 Prompt security
+
+Treat all user queries, imported text, uploaded files and retrieved database values as untrusted data.
+
+Protect against:
+
+- Prompt injection.
+- Data exfiltration.
+- Attempts to override system instructions.
+- Requests to reveal another user's information.
+- Attempts to generate unauthorized queries.
+- Attempts to access credentials or internal configuration.
+
+The AI model is not an authorization authority.
+
+All permissions must be enforced independently by the backend.
+
+---
+
+# 6. MODULE 3 — ADVANCED ACADEMIC ANALYTICS
+
+Build a comprehensive academic analytics dashboard.
+
+## 6.1 Department overview
+
+Display:
+
+- Total students.
+- Total active students.
+- Total faculty.
+- Total mentors.
+- Average CGPA.
+- Average internal marks.
+- Overall attendance percentage.
+- Students below attendance threshold.
+- Students with academic backlogs, if official result data supports this.
+- Internship completion rate.
+- Certification completion rate.
+
+Include date, semester, batch and section filters.
+
+## 6.2 Academic performance analytics
+
+Create:
+
+- Semester-wise CGPA distribution.
+- Subject-wise average marks.
+- CLA-1 versus CLA-2 comparison.
+- Task-wise performance.
+- Section-wise academic comparison.
+- Batch-wise performance comparison.
+- Subject failure analysis.
+- Top-performing students.
+- Students requiring academic support.
+
+Use charts such as:
+
+- Bar charts.
+- Line charts.
+- Pie or doughnut charts.
+- Distribution charts.
+- Trend charts.
+
+All charts must be generated from actual database data.
+
+## 6.3 Student performance profile
+
+For each student, provide an authorized performance overview:
+
+- CGPA trend.
+- Semester-wise results.
+- Internal marks.
+- Attendance trend.
+- Certification progress.
+- Internship progress.
+- OD history where authorized.
+- Academic warning indicators.
+
+Show trends across semesters rather than displaying isolated numbers only.
+
+## 6.4 Academic risk identification
+
+Build a rule-based academic risk indicator.
+
+Example indicators:
+
+- Attendance below configured threshold.
+- Declining CGPA.
+- Low internal marks.
+- Missing semester results.
+- Multiple subject backlogs.
+- Incomplete academic requirements.
+
+Create configurable risk levels:
+
+- LOW
+- MODERATE
+- HIGH
+- CRITICAL
+
+The risk engine must explain why a student has been flagged.
+
+Do not label students as academically weak based on unsupported assumptions. These are administrative indicators for authorized staff to review, not definitive judgments about a student's ability.
+
+---
+
+# 7. MODULE 4 — ATTENDANCE INTELLIGENCE
+
+Create an advanced attendance analytics system using Phase 2 attendance data.
+
+Features:
+
+- Department-wide attendance percentage.
+- Subject-wise attendance.
+- Student-wise attendance.
+- Faculty-wise session statistics.
+- Section-wise attendance comparison.
+- Daily attendance trends.
+- Monthly attendance trends.
+- Students below 75%.
+- Students between 75% and 80%.
+- Students above 90%.
+- Attendance shortage prediction.
+
+## 7.1 Attendance shortage analysis
+
+For each student and subject, calculate:
+
+- Conducted classes.
+- Attended classes.
+- Current attendance percentage.
+- Minimum required percentage.
+- Number of additional classes required to reach the threshold, where mathematically achievable.
+- Maximum classes that can be missed while retaining the threshold, where meaningful.
+
+Use actual conducted-class counts and the configured attendance policy.
+
+Do not treat approved OD as attendance automatically. Apply only the department's configured OD attendance treatment.
+
+## 7.2 Predictive attendance indicators
+
+Create a simple rule-based projection.
+
+Example:
+
+"If the student continues attending 90% of future classes, projected attendance will be approximately 78% by the end of the semester."
+
+Clearly identify projected values as estimates, not actual attendance.
+
+Never modify attendance records through predictive analytics.
+
+---
+
+# 8. MODULE 5 — INTERNSHIP & CERTIFICATION INTELLIGENCE
+
+Use existing Phase 4 internship and certification data.
+
+## 8.1 Certification analytics
+
+Display:
+
+- Total certifications completed.
+- Certifications pending verification.
+- Certifications by provider.
+- Certifications by category.
+- Certifications by batch.
+- Students without certifications.
+- Students meeting configured certification requirements.
+
+Provide filters for:
+
+- Batch.
+- Section.
+- Semester.
+- Certification provider.
+- Certification category.
+- Verification status.
+
+## 8.2 Internship analytics
+
+Display:
+
+- Total internships.
+- Completed internships.
+- Ongoing internships.
+- Pending verification.
+- Students without internships.
+- Internship duration distribution.
+- Company-wise internship distribution.
+- Internship category distribution.
+
+Do not count unverified internship submissions as completed verified internships.
+
+## 8.3 Student development scorecard
+
+Create a configurable student development scorecard that combines:
+
+- Academic performance.
+- Attendance.
+- Internships.
+- Certifications.
+- Approved achievements.
+- Configured department requirements.
+
+Use transparent scoring rules that administrators can inspect and configure.
+
+Do not present this score as an official university grade or placement decision.
+
+---
+
+# 9. MODULE 6 — PLACEMENT READINESS ANALYTICS
+
+Build a placement readiness dashboard for authorized faculty, mentors and HODs.
+
+Analyze:
+
+- CGPA.
+- Backlog status, if available.
+- Attendance.
+- Certifications.
+- Internship experience.
+- Skills and achievements, if recorded.
+- Configured company eligibility criteria.
+
+## 9.1 Eligibility engine
+
+Allow administrators to configure eligibility criteria.
+
+Example:
+
+```json
+{
+  "company": "Example Company",
+  "minimumCgpa": 7.5,
+  "maximumActiveBacklogs": 0,
+  "minimumAttendance": 75,
+  "requiredCertifications": [],
+  "requiredInternship": false
+}
+```
+
+This is an illustrative configuration, not an actual company requirement.
+
+The system should identify:
+
+- Eligible students.
+- Students who are not eligible.
+- Students who are conditionally eligible.
+- Exact reasons for ineligibility.
+- Missing information.
+
+Never invent company eligibility rules.
+
+Eligibility criteria must be entered or approved by authorized placement administrators.
+
+## 9.2 Placement dashboard
+
+Display:
+
+- Total eligible students.
+- Students meeting all configured criteria.
+- Students failing one or more criteria.
+- Batch-wise eligibility.
+- Section-wise eligibility.
+- Certification gaps.
+- Internship gaps.
+- Academic requirement gaps.
+
+Provide export options for authorized users.
+
+---
+
+# 10. MODULE 7 — AUTOMATED REPORT GENERATION
+
+Create a central report generation module.
+
+## 10.1 Supported reports
+
+1. Student academic report.
+2. Student attendance report.
+3. Subject-wise attendance report.
+4. Class attendance summary.
+5. Internal marks report.
+6. Semester result report.
+7. CGPA report.
+8. Certification report.
+9. Internship report.
+10. OD application report.
+11. Placement eligibility report.
+12. Department performance report.
+13. Academic risk report.
+14. Custom filtered student report.
+
+## 10.2 Report filters
+
+Allow:
+
+- Academic year.
+- Semester.
+- Batch.
+- Section.
+- Subject.
+- Student.
+- Date range.
+- Attendance threshold.
+- CGPA range.
+- Certification status.
+- Internship status.
+
+## 10.3 Export formats
+
+Support:
+
+- PDF.
+- Excel (XLSX).
+- CSV.
+
+Requirements:
+
+- Professional layouts.
+- StudSRM branding.
+- Report title.
+- Generation timestamp.
+- Selected filters.
+- Accurate totals.
+- Page numbers for PDFs.
+- Clear table formatting.
+- Proper date and percentage formatting.
+
+All report generation must happen through authorized backend services.
+
+Never allow a user to export data outside their permitted scope.
+
+---
+
+# 11. MODULE 8 — ADMINISTRATIVE INSIGHTS
+
+Build an advanced HOD and admin dashboard.
+
+Include:
+
+- Department statistics.
+- Batch comparison.
+- Section comparison.
+- Semester comparison.
+- Academic performance trends.
+- Attendance trends.
+- Internship completion.
+- Certification completion.
+- Pending OD approvals.
+- Pending service requests.
+- Data import statistics.
+- Faculty activity statistics where appropriate.
+- System usage information.
+
+## 11.1 Data quality dashboard
+
+Identify:
+
+- Missing student profiles.
+- Duplicate register numbers.
+- Missing subject records.
+- Missing marks.
+- Incomplete result imports.
+- Students without attendance records.
+- Unverified certificates.
+- Unverified internships.
+- Invalid or incomplete custom-field values.
+
+Provide authorized users with actionable correction workflows.
+
+Do not silently modify source records.
+
+---
+
+# 12. MODULE 9 — SMART NOTIFICATIONS & ALERTS
+
+Create a configurable notification and alert system.
+
+Potential alerts:
+
+- Student attendance below threshold.
+- Student approaching attendance threshold.
+- Internal marks not uploaded.
+- Semester results not uploaded.
+- Pending OD approval.
+- Internship verification pending.
+- Certification verification pending.
+- Academic risk indicator triggered.
+- Data import failed.
+- Ollama service unavailable.
+- Scheduled report generation completed.
+
+Notification channels:
+
+- In-app notifications.
+- Email notifications, if configured.
+- Future integration-ready architecture for additional channels.
+
+Each notification should include:
+
+- Notification type.
+- Title.
+- Description.
+- Related record.
+- Recipient.
+- Created time.
+- Read status.
+- Action URL or route where appropriate.
+
+Avoid excessive or repetitive alerts. Implement configurable notification frequency and duplicate suppression.
+
+---
+
+# 13. MODULE 10 — ADVANCED FRONTEND EXPERIENCE
+
+Upgrade the existing StudSRM frontend without breaking existing workflows.
+
+## 13.1 Design direction
+
+Create a premium, modern university technology platform.
+
+Design principles:
+
+- Clean professional interface.
+- Modern dashboard layouts.
+- Consistent spacing.
+- Strong typography.
+- Accessible color contrast.
+- Responsive layouts.
+- Clear information hierarchy.
+- Fast navigation.
+- Subtle animations.
+- Loading skeletons.
+- Empty states.
+- Error states.
+- Confirmation dialogs.
+- Toast notifications.
+
+Avoid unnecessary visual effects that reduce usability or performance.
+
+## 13.2 Main navigation
+
+Add or update navigation items:
+
+- Dashboard
+- Students
+- Attendance
+- Academic Performance
+- OD Management
+- Internships
+- Certifications
+- Placement Insights
+- Smart Query
+- Analytics
+- Reports
+- Notifications
+- Settings
+
+Show only the sections permitted for each role.
+
+## 13.3 Smart Query page
+
+Create a dedicated route:
+
+`/smart-query`
+
+Suggested layout:
+
+- AI header.
+- Search input.
+- Suggested questions.
+- Conversation area.
+- Results table.
+- Explanation panel.
+- Query history.
+- Export action.
+
+Support keyboard interaction and mobile camera-free usage. Smart Query must work on desktop and mobile browsers.
+
+## 13.4 Dashboard customization
+
+Where appropriate, allow users to:
+
+- Reorder dashboard widgets.
+- Hide optional widgets.
+- Select date ranges.
+- Save preferred filters.
+- Switch between chart and table views.
+
+Persist preferences securely per user.
+
+---
+
+# 14. MODULE 11 — BACKEND ARCHITECTURE
+
+Follow the existing architecture and maintain clear separation of concerns.
+
+Suggested package structure:
+
+```text
+src/main/java/com/studsrm/
+
+├── auth/
+├── users/
+├── students/
+├── faculty/
+├── mentors/
+├── academic/
+├── attendance/
+├── od/
+├── internships/
+├── certifications/
+├── smartquery/
+│   ├── controller/
+│   ├── service/
+│   ├── dto/
+│   ├── planner/
+│   ├── validator/
+│   ├── executor/
+│   ├── ollama/
+│   └── history/
+├── analytics/
+│   ├── academic/
+│   ├── attendance/
+│   ├── placement/
+│   └── dashboard/
+├── reports/
+├── notifications/
+├── audit/
+├── security/
+└── config/
+```
+
+Adapt this structure to the actual repository rather than duplicating existing modules.
+
+## 14.1 Suggested APIs
+
+### Smart Query
+
+```text
+POST   /api/v1/smart-query/execute
+GET    /api/v1/smart-query/history
+GET    /api/v1/smart-query/history/{id}
+DELETE /api/v1/smart-query/history/{id}
+GET    /api/v1/smart-query/suggestions
+GET    /api/v1/smart-query/health
+```
+
+### Analytics
+
+```text
+GET /api/v1/analytics/overview
+GET /api/v1/analytics/academic
+GET /api/v1/analytics/attendance
+GET /api/v1/analytics/internships
+GET /api/v1/analytics/certifications
+GET /api/v1/analytics/placement
+GET /api/v1/analytics/academic-risk
+```
+
+### Reports
+
+```text
+POST /api/v1/reports/generate
+GET  /api/v1/reports
+GET  /api/v1/reports/{id}
+GET  /api/v1/reports/{id}/download
+```
+
+### Notifications
+
+```text
+GET   /api/v1/notifications
+GET   /api/v1/notifications/unread-count
+PATCH /api/v1/notifications/{id}/read
+PATCH /api/v1/notifications/read-all
+```
+
+### System health
+
+```text
+GET /api/v1/health
+GET /api/v1/health/ollama
+GET /api/v1/health/database
+```
+
+These are proposed endpoint contracts. Follow existing API conventions and avoid duplicate routes.
+
+---
+
+# 15. DATABASE DESIGN
+
+Inspect the existing database before adding tables.
+
+Reuse existing student, attendance, academic, internship and certification records.
+
+Do not duplicate existing entities.
+
+Add only the necessary Phase 5 tables.
+
+Suggested tables:
+
+### Smart Query
+
+`smart_query_history`
+
+- id
+- user_id
+- original_question
+- intent
+- structured_query_plan
+- execution_status
+- result_count
+- execution_duration_ms
+- created_at
+
+### Analytics
+
+`analytics_snapshots` (optional, only if aggregation caching is needed)
+
+- id
+- metric_type
+- scope_type
+- scope_id
+- academic_year
+- semester
+- metric_value
+- calculated_at
+
+### Reports
+
+`generated_reports`
+
+- id
+- requested_by
+- report_type
+- filter_configuration
+- file_storage_path
+- status
+- created_at
+- expires_at
+
+### Notifications
+
+`notifications`
+
+- id
+- recipient_user_id
+- notification_type
+- title
+- message
+- related_entity_type
+- related_entity_id
+- is_read
+- created_at
+
+### User dashboard preferences
+
+`user_dashboard_preferences`
+
+- id
+- user_id
+- preferences_json
+- updated_at
+
+### AI service monitoring
+
+`ai_service_health_logs` (optional, subject to retention policy)
+
+- id
+- service_name
+- status
+- response_time_ms
+- checked_at
+
+Add indexes and foreign keys where appropriate.
+
+Use Flyway migrations. Preserve existing data and backward compatibility.
+
+---
+
+# 16. SECURITY & PRIVACY
+
+Security is mandatory.
+
+Implement:
+
+- Server-side role validation.
+- Department and class-level access restrictions.
+- Row-level authorization.
+- Field-level restrictions.
+- Secure file downloads.
+- Input validation.
+- Parameterized database operations.
+- API rate limiting.
+- Query execution limits.
+- Audit logging.
+- Secure error handling.
+- Secure HTTP headers.
+- CORS restrictions.
+- CSRF protection appropriate to the authentication strategy.
+- Secure cookie configuration where cookies are used.
+- Secret management through environment variables.
+- Dependency vulnerability checks.
+
+## 16.1 Sensitive information
+
+Do not expose:
+
+- Password hashes.
+- JWT secrets.
+- Refresh tokens.
+- Private student contact details without authorization.
+- Personal documents.
+- Financial information without explicit permission.
+- Internal configuration.
+- Database credentials.
+
+Do not send unnecessary personal information to Ollama.
+
+Minimize AI context to the data required to interpret a question.
+
+## 16.2 AI audit
+
+Log:
+
+- User identity.
+- Role.
+- Original question.
+- Query intent.
+- Authorization outcome.
+- Execution status.
+- Result count.
+- Timestamp.
+
+Do not store full sensitive result sets unnecessarily.
+
+---
+
+# 17. PERFORMANCE OPTIMIZATION
+
+The platform must support departmental usage without slowing down core operations.
+
+Implement:
+
+- Database indexing.
+- Pagination.
+- Efficient joins.
+- Optimized aggregation queries.
+- Connection pooling.
+- Query timeouts.
+- Caching for suitable dashboard metrics.
+- Lazy loading.
+- Frontend code splitting.
+- API response optimization.
+- Background report generation for large reports.
+- File cleanup and retention policies.
+
+AI inference must not block unrelated attendance, academic or OD operations.
+
+Use asynchronous execution for expensive analytics and reports where appropriate.
+
+---
+
+# 18. TESTING REQUIREMENTS
+
+Write automated tests before considering Phase 5 complete.
+
+## 18.1 Smart Query tests
+
+Test questions such as:
+
+1. Show third-year students.
+2. Show students with CGPA above 8.5.
+3. Find students below 75% attendance.
+4. Find students with completed internships.
+5. Find students without certifications.
+6. Show students from a particular section.
+7. Find students with pending OD applications.
+8. Compare two sections.
+9. Find students meeting a configured placement requirement.
+10. Ask an unsupported question.
+
+Verify that results match the database.
+
+## 18.2 Security tests
+
+Test:
+
+- Student attempts to view another student's records.
+- Faculty attempts to access an unassigned class.
+- Mentor attempts to query students outside their assignment.
+- HOD accesses authorized department data.
+- Malicious SQL-like input.
+- Prompt injection attempts.
+- Unauthorized export requests.
+- Attempts to access restricted fields.
+- Forged query plans.
+- Oversized query requests.
+
+All unauthorized requests must be denied server-side.
+
+## 18.3 Integration tests
+
+Test:
+
+- Spring Boot ↔ PostgreSQL.
+- Spring Boot ↔ Ollama.
+- Smart Query ↔ query validator.
+- Query validator ↔ database executor.
+- Analytics ↔ existing academic records.
+- Reports ↔ file storage.
+- Notifications ↔ user accounts.
+
+## 18.4 Performance tests
+
+Test:
+
+- Dashboard loading.
+- Large student datasets.
+- Paginated search.
+- Complex analytical queries.
+- Report generation.
+- Concurrent Smart Query requests.
+- Ollama timeout and failure handling.
+
+---
+
+# 19. IMPLEMENTATION SPRINTS
+
+Implement Phase 5 in the following sequence.
+
+### Sprint 1 — Repository Audit & Architecture Preparation
+
+- Inspect existing codebase.
+- Review Phases 1–4.
+- Verify database relationships.
+- Identify reusable services.
+- Identify missing data fields.
+- Document architecture.
+- Establish Phase 5 API and database contracts.
+
+**Deliverable:** Architecture and implementation plan.
+
+### Sprint 2 — Ollama Integration
+
+- Configure Ollama connection.
+- Implement model configuration.
+- Add health checks.
+- Build AI service.
+- Add timeout and retry handling.
+- Validate structured output.
+
+**Deliverable:** Working Ollama integration.
+
+### Sprint 3 — Smart Query Engine
+
+- Build query intent classification.
+- Build structured query plan.
+- Implement schema validation.
+- Implement role-aware query execution.
+- Add parameterized repository operations.
+- Add query limits and pagination.
+- Add audit history.
+
+**Deliverable:** Secure functional Smart Query backend.
+
+### Sprint 4 — Smart Query Frontend
+
+- Build Smart Query page.
+- Add suggested prompts.
+- Add query history.
+- Add result tables.
+- Add explanation panel.
+- Add filters and exports.
+- Implement error and loading states.
+
+**Deliverable:** Complete AI Smart Query experience.
+
+### Sprint 5 — Analytics & Placement Intelligence
+
+- Academic analytics.
+- Attendance analytics.
+- Internship analytics.
+- Certification analytics.
+- Academic risk indicators.
+- Placement eligibility engine.
+- HOD analytics dashboard.
+
+**Deliverable:** Advanced analytics platform.
+
+### Sprint 6 — Reports & Notifications
+
+- PDF reports.
+- Excel exports.
+- CSV exports.
+- Notification system.
+- Smart alerts.
+- Report history.
+
+**Deliverable:** Reporting and notification modules.
+
+### Sprint 7 — Production Hardening
+
+- Security testing.
+- Performance optimization.
+- Integration testing.
+- Backup verification.
+- Monitoring.
+- Deployment configuration.
+- Documentation.
+- Final regression testing.
+
+**Deliverable:** Production-ready StudSRM 2.0.
+
+---
+
+# 20. DEPLOYMENT & DEVOPS
+
+Prepare the application for cloud deployment.
+
+Requirements:
+
+- Dockerized frontend and backend.
+- PostgreSQL connection configuration.
+- Ollama deployment configuration.
+- Environment-specific configuration.
+- Secure secret management.
+- Database migration execution.
+- Health checks.
+- Logging.
+- Error monitoring.
+- Backup and recovery procedures.
+- HTTPS.
+- Production build optimization.
+
+Important: Ollama requires compute resources appropriate to the selected model. Evaluate whether to host it on a separate cloud machine or private network service. Do not assume the frontend can directly access Ollama.
+
+The frontend must communicate with the Spring Boot backend. Only the backend communicates with Ollama.
+
+Example deployment architecture:
+
+```text
+                 STUDSRM USERS
+                       |
+                     HTTPS
+                       |
+                REACT FRONTEND
+                       |
+                 SPRING BOOT API
+                       |
+          +------------+------------+
+          |            |            |
+       POSTGRES      OLLAMA      FILE STORAGE
+          |            |
+     STUDENT DATA   AI INFERENCE
+     ATTENDANCE     QUERY PLANNING
+     MARKS          EXPLANATIONS
+     RESULTS
+     OD
+     SERVICES
+```
+
+Use private networking and secure service authentication where supported.
+
+---
+
+# 21. IMPLEMENTATION RULES
+
+Follow these rules strictly:
+
+1. Inspect the existing codebase before changing anything.
+2. Do not recreate completed Phase 1–4 modules.
+3. Do not break existing authentication.
+4. Do not change register numbers or student identity rules.
+5. Do not introduce university ERP integration.
+6. Reuse the existing PostgreSQL database.
+7. Use the existing authentication and authorization system.
+8. Never trust frontend permissions.
+9. Never execute arbitrary AI-generated SQL.
+10. Never fabricate analytics or student records.
+11. Never expose restricted student information.
+12. Do not use hardcoded demonstration data in production.
+13. Do not create fake dashboard statistics.
+14. Keep AI inference separate from core business operations.
+15. Use proper validation and error handling.
+16. Create database migrations for schema changes.
+17. Add tests for every critical workflow.
+18. Keep the application responsive.
+19. Document all new environment variables.
+20. Maintain backward compatibility with existing phases.
+
+If something is already implemented, verify it and reuse it instead of replacing it.
+
+If required data is unavailable, clearly identify the missing dependency instead of creating fake values.
+
+---
+
+# 22. FINAL ACCEPTANCE CRITERIA
+
+Phase 5 is complete only when all the following conditions are satisfied.
+
+### AI Smart Query
+- [ ] Users can ask natural-language questions.
+- [ ] Ollama integration works.
+- [ ] Structured query plans are validated.
+- [ ] Query execution is safe and read-only.
+- [ ] Role-based data access is enforced.
+- [ ] Results come from actual PostgreSQL records.
+- [ ] Query history works.
+- [ ] Unsupported queries receive understandable explanations.
+
+### Analytics
+- [ ] Academic analytics work.
+- [ ] Attendance analytics work.
+- [ ] Internship analytics work.
+- [ ] Certification analytics work.
+- [ ] Academic risk indicators work.
+- [ ] Placement eligibility follows configured criteria.
+- [ ] HOD dashboard displays accurate departmental information.
+
+### Reports
+- [ ] PDF generation works.
+- [ ] XLSX export works.
+- [ ] CSV export works.
+- [ ] Export permissions are enforced.
+- [ ] Report history works.
+
+### Notifications
+- [ ] In-app notifications work.
+- [ ] Read/unread functionality works.
+- [ ] Configured alerts work.
+- [ ] Duplicate alerts are controlled.
+
+### Production Readiness
+- [ ] Security testing passes.
+- [ ] Integration testing passes.
+- [ ] Performance testing is completed.
+- [ ] Database migrations work.
+- [ ] Backups and recovery are verified.
+- [ ] Docker deployment works.
+- [ ] Monitoring and health checks work.
+- [ ] Existing Phases 1–4 continue to function.
+
+---
+
+# 23. REQUIRED FINAL HANDOVER
+
+At the end of Phase 5, provide:
+
+1. Complete updated source code.
+2. Updated frontend and backend.
+3. Database migrations.
+4. Ollama integration documentation.
+5. Smart Query architecture documentation.
+6. API documentation.
+7. Environment variable reference.
+8. Docker configuration.
+9. Deployment guide.
+10. Test results.
+11. Security assessment.
+12. Performance assessment.
+13. Backup and recovery instructions.
+14. Known limitations.
+15. Production launch checklist.
+
+Provide a clear explanation of every newly created module and how it connects to Phases 1–4.
+
+---
+
+# 24. FINAL INSTRUCTION
+
+You are not building a basic student management website.
+
+You are completing **StudSRM 2.0 — an intelligent departmental student data management ecosystem.**
+
+The final product should allow a student to understand their academic progress, a faculty member to manage their responsibilities, a mentor to identify students who need support, and an HOD to understand the department through accurate, real-time information.
+
+The AI Smart Query must feel like an intelligent assistant built directly into the university's departmental platform.
+
+However, accuracy, security, privacy and institutional control must always come before AI convenience.
+
+**Start by auditing the existing repository and documenting the current implementation. Then execute the seven sprints in order. Do not skip testing, authorization or production hardening.**
+
+**Build it systematically. Make every module functional. Deliver a stable, intelligent and production-ready StudSRM 2.0.**
