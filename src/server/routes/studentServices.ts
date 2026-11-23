@@ -50,6 +50,35 @@ async function writeServiceAudit(opts: {
   });
 }
 
+async function canStaffManageStudentRecord(
+  ctx: NonNullable<AuthRequest['authUser']>,
+  studentId: string
+): Promise<boolean> {
+  if (hasAnyRole(ctx.roles, ['ADMIN', 'HOD'])) return true;
+  if (!hasAnyRole(ctx.roles, ['MENTOR'])) return false;
+  const [st] = await db
+    .select({ sectionId: students.sectionId })
+    .from(students)
+    .where(eq(students.id, studentId));
+  if (!st) return false;
+  return (ctx.mentorAssignedSections ?? []).some((s) => s.sectionId === st.sectionId);
+}
+
+async function canAccessServiceRequest(
+  ctx: NonNullable<AuthRequest['authUser']>,
+  studentId: string
+): Promise<boolean> {
+  if (await canStaffManageStudentRecord(ctx, studentId)) return true;
+  if (hasAnyRole(ctx.roles, ['STUDENT'])) {
+    const [st] = await db
+      .select({ id: students.id, userId: students.userId })
+      .from(students)
+      .where(eq(students.id, studentId));
+    return Boolean(st && st.userId === ctx.userId);
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // 1. Overview & Service Categories
 // ---------------------------------------------------------------------------
@@ -347,6 +376,13 @@ router.patch(
         return;
       }
 
+      if (!(await canStaffManageStudentRecord(req.authUser!, existing.studentId))) {
+        res.status(403).json({
+          error: 'Forbidden: You can only review service requests for students in your assigned sections.',
+        });
+        return;
+      }
+
       const [updated] = await db
         .update(studentServiceRequests)
         .set({
@@ -397,6 +433,12 @@ router.post(
       const [sr] = await db.select().from(studentServiceRequests).where(eq(studentServiceRequests.id, id));
       if (!sr) {
         res.status(404).json({ error: 'Service request not found.' });
+        return;
+      }
+      if (!(await canAccessServiceRequest(req.authUser!, sr.studentId))) {
+        res.status(403).json({
+          error: 'Forbidden: You are not authorized to upload documents for this service request.',
+        });
         return;
       }
       if (!req.file) {
@@ -518,6 +560,12 @@ router.post(
         res.status(404).json({ error: 'Internship record not found.' });
         return;
       }
+      if (!(await canStaffManageStudentRecord(req.authUser!, existing.studentId))) {
+        res.status(403).json({
+          error: 'Forbidden: You can only verify internships for students in your assigned sections.',
+        });
+        return;
+      }
 
       const [updated] = await db
         .update(studentInternships)
@@ -634,6 +682,12 @@ router.post(
         res.status(404).json({ error: 'Certification record not found.' });
         return;
       }
+      if (!(await canStaffManageStudentRecord(req.authUser!, existing.studentId))) {
+        res.status(403).json({
+          error: 'Forbidden: You can only verify certifications for students in your assigned sections.',
+        });
+        return;
+      }
 
       const [updated] = await db
         .update(studentCertifications)
@@ -685,9 +739,14 @@ router.get('/reports', requireAuth, requireRoles('MENTOR', 'HOD', 'ADMIN'), asyn
     const format = String(req.query.format || 'xlsx').toLowerCase() === 'csv' ? 'csv' : 'xlsx';
     const rows: Array<Record<string, unknown>> = [];
 
+    const ctx = req.authUser!;
+    const isDeptWide = hasAnyRole(ctx.roles, ['ADMIN', 'HOD']);
+    const mentorSectionIds = new Set((ctx.mentorAssignedSections ?? []).map((s) => s.sectionId));
+
     if (type === 'certifications') {
       const list = await db
         .select({
+          sectionId: students.sectionId,
           registerNumber: students.registerNumber,
           studentName: students.fullName,
           certificateName: studentCertifications.certificateName,
@@ -701,6 +760,7 @@ router.get('/reports', requireAuth, requireRoles('MENTOR', 'HOD', 'ADMIN'), asyn
         .innerJoin(students, eq(studentCertifications.studentId, students.id))
         .orderBy(asc(students.registerNumber));
       for (const c of list) {
+        if (!isDeptWide && !mentorSectionIds.has(c.sectionId)) continue;
         rows.push({
           Register_Number: sanitizeSpreadsheetCell(c.registerNumber),
           Student_Name: sanitizeSpreadsheetCell(c.studentName),
@@ -715,6 +775,7 @@ router.get('/reports', requireAuth, requireRoles('MENTOR', 'HOD', 'ADMIN'), asyn
     } else {
       const list = await db
         .select({
+          sectionId: students.sectionId,
           registerNumber: students.registerNumber,
           studentName: students.fullName,
           organization: studentInternships.organization,
@@ -730,6 +791,7 @@ router.get('/reports', requireAuth, requireRoles('MENTOR', 'HOD', 'ADMIN'), asyn
         .innerJoin(students, eq(studentInternships.studentId, students.id))
         .orderBy(asc(students.registerNumber));
       for (const i of list) {
+        if (!isDeptWide && !mentorSectionIds.has(i.sectionId)) continue;
         rows.push({
           Register_Number: sanitizeSpreadsheetCell(i.registerNumber),
           Student_Name: sanitizeSpreadsheetCell(i.studentName),

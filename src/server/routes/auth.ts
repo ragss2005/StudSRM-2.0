@@ -29,6 +29,11 @@ const router = Router();
 const REFRESH_COOKIE_NAME = 'studsrm_rt';
 const REFRESH_TTL_DAYS = Number(process.env.JWT_REFRESH_EXPIRES_DAYS || 7);
 
+function hasValidCsrfHeader(req: { headers: Record<string, unknown> }): boolean {
+  const xrw = String(req.headers['x-requested-with'] || '').trim();
+  return xrw === 'StudSRM';
+}
+
 function setRefreshCookie(res: Response, rawToken: string): void {
   const isProd = process.env.NODE_ENV === 'production';
   const maxAgeMs = REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000;
@@ -252,6 +257,11 @@ router.post('/firebase', async (req, res) => {
 
 router.post('/refresh', async (req, res) => {
   try {
+    if (!hasValidCsrfHeader(req)) {
+      res.status(403).json({ error: 'Invalid request origin or missing CSRF header.' });
+      return;
+    }
+
     const rawCookie = req.cookies?.[REFRESH_COOKIE_NAME];
     if (!rawCookie || typeof rawCookie !== 'string') {
       res.status(401).json({ error: 'Refresh session not found.' });
@@ -265,7 +275,24 @@ router.post('/refresh', async (req, res) => {
       .where(eq(refreshTokens.tokenHash, tokenHash));
 
     if (!existing || existing.revokedAt || existing.expiresAt.getTime() <= Date.now()) {
-      // Possible token reuse: clear cookie
+      // Refresh token reuse detection: if a previously rotated/revoked token is replayed, revoke all active tokens for that user
+      if (existing && existing.revokedAt) {
+        await db
+          .update(refreshTokens)
+          .set({ revokedAt: new Date() })
+          .where(and(eq(refreshTokens.userId, existing.userId), isNull(refreshTokens.revokedAt)));
+
+        await writeAuditLog({
+          actorUserId: existing.userId,
+          actorEmail: 'session-security',
+          actorRole: 'SYSTEM',
+          action: 'REFRESH_TOKEN_REUSE_DETECTED',
+          entityType: 'REFRESH_TOKEN',
+          entityId: existing.id,
+          newValues: { familyRevoked: true },
+          ipAddress: getClientIp(req),
+        });
+      }
       clearRefreshCookie(res);
       res.status(401).json({ error: 'Refresh session expired or revoked.' });
       return;
@@ -311,6 +338,10 @@ router.post('/refresh', async (req, res) => {
 
 router.post('/logout', async (req, res) => {
   try {
+    if (!hasValidCsrfHeader(req)) {
+      res.status(403).json({ error: 'Invalid request origin or missing CSRF header.' });
+      return;
+    }
     const rawCookie = req.cookies?.[REFRESH_COOKIE_NAME];
     if (rawCookie && typeof rawCookie === 'string') {
       const tokenHash = sha256Hex(rawCookie);
@@ -428,21 +459,16 @@ router.post('/forgot-password', async (req, res) => {
 
     const email = parsed.data.email.toLowerCase();
     const [userRow] = await db.select().from(users).where(eq(users.email, email));
-    let devResetToken: string | undefined;
 
     if (userRow) {
       const plain = generateOpaqueToken(16);
-      const isDev = process.env.NODE_ENV !== 'production';
       await db.insert(verificationTokens).values({
         userId: userRow.id,
         tokenType: 'PASSWORD_RESET',
         tokenHash: sha256Hex(plain),
-        devPlainToken: isDev ? plain : null,
+        devPlainToken: null,
         expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
       });
-      if (isDev) {
-        devResetToken = plain;
-      }
 
       await writeAuditLog({
         actorUserId: userRow.id,
@@ -457,7 +483,6 @@ router.post('/forgot-password', async (req, res) => {
 
     res.json({
       message: 'If an account matches that email, a password recovery token has been issued.',
-      ...(devResetToken ? { devResetToken } : {}),
     });
   } catch (error) {
     console.error('Forgot password error:', error);
@@ -590,10 +615,10 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
   res.json({ user: req.authUser });
 });
 
-// Development-only mailbox inspector when SMTP is unconfigured
+// Explicit opt-in development-only mailbox inspector when SMTP is unconfigured
 router.get('/dev-pending-verifications', async (_req, res) => {
-  if (process.env.NODE_ENV === 'production') {
-    res.status(404).json({ error: 'Not available in production.' });
+  if (process.env.NODE_ENV === 'production' || process.env.ENABLE_DEV_MAILBOX !== 'true') {
+    res.status(404).json({ error: 'Not available in this environment.' });
     return;
   }
   try {

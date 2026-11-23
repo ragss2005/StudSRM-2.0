@@ -561,10 +561,10 @@ router.get('/openapi.json', (_req, res) => {
   res.json({
     openapi: '3.0.3',
     info: {
-      title: 'StudSRM Phase 1 API',
-      version: '1.0.0',
+      title: 'StudSRM 2.0 Unified Platform API',
+      version: '2.0.0',
       description:
-        'REST API for StudSRM Phase 1 — Foundation, Authentication, Role-Based Access Control, Student Directory, Excel/CSV Import Engine, Dynamic Custom Fields, and Audit Governance for CSE.',
+        'REST API for StudSRM 2.0 (Phases 1–5) — Identity & RBAC, Dynamic QR Attendance, Academic Performance & SGPA/CGPA, OD & Student Services, Ollama AI Smart Query, Analytics, Placement Readiness, and Reports.',
     },
     servers: [{ url: '/api/v1' }],
     paths: {

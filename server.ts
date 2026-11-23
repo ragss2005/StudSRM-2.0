@@ -94,6 +94,8 @@ async function startServer() {
   // Mount /api/v1 REST modules (Phases 1 + 2 + 3 + 4 + 5)
   app.use('/api/v1/auth/login', authLimiter);
   app.use('/api/v1/auth/forgot-password', authLimiter);
+  app.use('/api/v1/auth/reset-password', authLimiter);
+  app.use('/api/v1/auth/verify-email', authLimiter);
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/students', studentRoutes);
   app.use('/api/v1/custom-fields', customFieldRoutes);
@@ -114,6 +116,41 @@ async function startServer() {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
+
+  // Global Express error handler — structured JSON without leaking stack traces
+  app.use(
+    (
+      err: { status?: number; type?: string; code?: string; message?: string },
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      if (err?.type === 'entity.parse.failed') {
+        res.status(400).json({ error: 'Malformed JSON request body.' });
+        return;
+      }
+      if (err?.type === 'entity.too.large' || err?.code === 'LIMIT_FILE_SIZE') {
+        res.status(413).json({ error: 'Uploaded payload or file exceeds maximum allowed size.' });
+        return;
+      }
+      if (req.path.startsWith('/api')) {
+        const status =
+          typeof err?.status === 'number' && err.status >= 400 && err.status < 600
+            ? err.status
+            : 500;
+        console.error('Unhandled API error:', err?.message || err);
+        res.status(status).json({
+          error: status >= 500 ? 'Internal server error.' : err?.message || 'Request failed.',
+        });
+        return;
+      }
+      next(err);
+    }
+  );
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

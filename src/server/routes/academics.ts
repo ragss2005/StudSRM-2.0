@@ -1664,30 +1664,52 @@ router.get('/analytics/mentor', requireAuth, requireRoles('MENTOR', 'HOD', 'ADMI
       ? studentRows.filter((s) => assignedSectionIds.includes(s.sectionId))
       : studentRows;
 
-    const studentProfiles = [];
-    for (const s of scopedStudents) {
-      const p = await buildStudentAcademicProfile(s.id, { publishedOnly: false });
-      if (p) {
-        studentProfiles.push({
-          studentId: s.id,
-          registerNumber: s.registerNumber,
-          fullName: s.fullName,
-          batchName: s.batchName,
-          sectionName: s.sectionName,
-          currentSemester: s.currentSemester,
-          calculatedCgpa: p.semesterResults.calculatedCgpa,
-          officialCgpa: p.semesterResults.officialCgpa,
-          averageInternalPercentage: p.internalMarks.averagePercentage,
-          activeBacklogs: p.semesterResults.activeBacklogs,
-          missingInternalMarks: p.internalMarks.missingMarksCount,
-          riskLevel: p.risk.level,
-          riskReasons: p.risk.factors,
-          semesters: p.semesterResults.semesters.map((sm) => ({
-            semesterNumber: sm.semesterNumber,
-            sgpa: sm.sgpa,
-          })),
-        });
-      }
+    const studentProfiles: Array<{
+      studentId: string;
+      registerNumber: string;
+      fullName: string;
+      batchName: string;
+      sectionName: string;
+      currentSemester: number;
+      calculatedCgpa: number | null;
+      officialCgpa: number | null;
+      averageInternalPercentage: number | null;
+      activeBacklogs: number;
+      missingInternalMarks: number;
+      riskLevel: string;
+      riskReasons: string[];
+      semesters: Array<{ semesterNumber: number; sgpa: number | null }>;
+    }> = [];
+    const CONCURRENCY = 6;
+    for (let i = 0; i < scopedStudents.length; i += CONCURRENCY) {
+      const chunk = scopedStudents.slice(i, i + CONCURRENCY);
+      const built = await Promise.all(
+        chunk.map((s) => buildStudentAcademicProfile(s.id, { publishedOnly: false }))
+      );
+      chunk.forEach((s, idx) => {
+        const p = built[idx];
+        if (p) {
+          studentProfiles.push({
+            studentId: s.id,
+            registerNumber: s.registerNumber,
+            fullName: s.fullName,
+            batchName: s.batchName,
+            sectionName: s.sectionName,
+            currentSemester: s.currentSemester,
+            calculatedCgpa: p.semesterResults.calculatedCgpa,
+            officialCgpa: p.semesterResults.officialCgpa,
+            averageInternalPercentage: p.internalMarks.averagePercentage,
+            activeBacklogs: p.semesterResults.activeBacklogs,
+            missingInternalMarks: p.internalMarks.missingMarksCount,
+            riskLevel: p.risk.level,
+            riskReasons: p.risk.factors,
+            semesters: p.semesterResults.semesters.map((sm) => ({
+              semesterNumber: sm.semesterNumber,
+              sgpa: sm.sgpa,
+            })),
+          });
+        }
+      });
     }
 
     const cgpas = studentProfiles.map((p) => p.calculatedCgpa).filter((v): v is number => v !== null);
@@ -1714,78 +1736,96 @@ router.get('/analytics/mentor', requireAuth, requireRoles('MENTOR', 'HOD', 'ADMI
 
 router.get('/analytics/hod', requireAuth, requireRoles('HOD', 'ADMIN'), async (_req, res) => {
   try {
-    const allStudents = await db
-      .select({
-        id: students.id,
-        registerNumber: students.registerNumber,
-        fullName: students.fullName,
-        batchName: batches.batchName,
-        sectionName: sections.sectionName,
-      })
-      .from(students)
-      .innerJoin(batches, eq(students.batchId, batches.id))
-      .innerJoin(sections, eq(students.sectionId, sections.id))
-      .where(eq(students.enrollmentStatus, 'ACTIVE'));
+    const [allStudents, allAssessments, pendingDiscrepancies] = await Promise.all([
+      db
+        .select({
+          id: students.id,
+          registerNumber: students.registerNumber,
+          fullName: students.fullName,
+          batchName: batches.batchName,
+          sectionName: sections.sectionName,
+        })
+        .from(students)
+        .innerJoin(batches, eq(students.batchId, batches.id))
+        .innerJoin(sections, eq(students.sectionId, sections.id))
+        .where(eq(students.enrollmentStatus, 'ACTIVE')),
+      db
+        .select({
+          id: internalAssessments.id,
+          subjectCode: internalAssessments.subjectCode,
+          subjectName: internalAssessments.subjectName,
+          assessmentCode: internalAssessments.assessmentCode,
+          assessmentName: internalAssessments.assessmentName,
+          maxMarks: internalAssessments.maxMarks,
+          weightage: internalAssessments.weightage,
+          sectionName: sections.sectionName,
+          batchName: batches.batchName,
+          publicationStatus: internalAssessments.publicationStatus,
+          updatedAt: internalAssessments.updatedAt,
+        })
+        .from(internalAssessments)
+        .innerJoin(sections, eq(internalAssessments.sectionId, sections.id))
+        .innerJoin(batches, eq(internalAssessments.batchId, batches.id))
+        .orderBy(desc(internalAssessments.updatedAt)),
+      db
+        .select()
+        .from(academicDiscrepancyRequests)
+        .where(inArray(academicDiscrepancyRequests.status, ['SUBMITTED', 'UNDER_REVIEW'])),
+    ]);
 
-    const allAssessments = await db
-      .select({
-        id: internalAssessments.id,
-        subjectCode: internalAssessments.subjectCode,
-        subjectName: internalAssessments.subjectName,
-        assessmentCode: internalAssessments.assessmentCode,
-        assessmentName: internalAssessments.assessmentName,
-        maxMarks: internalAssessments.maxMarks,
-        weightage: internalAssessments.weightage,
-        sectionName: sections.sectionName,
-        batchName: batches.batchName,
-        publicationStatus: internalAssessments.publicationStatus,
-        updatedAt: internalAssessments.updatedAt,
-      })
-      .from(internalAssessments)
-      .innerJoin(sections, eq(internalAssessments.sectionId, sections.id))
-      .innerJoin(batches, eq(internalAssessments.batchId, batches.id))
-      .orderBy(desc(internalAssessments.updatedAt));
-
-    const profiles = [];
+    const profiles: Array<{
+      studentId: string;
+      registerNumber: string;
+      fullName: string;
+      batchName: string;
+      sectionName: string;
+      calculatedCgpa: number | null;
+      averageInternalPercentage: number | null;
+      activeBacklogs: number;
+      riskLevel: string;
+      riskReasons: string[];
+    }> = [];
     const gradeCounter = new Map<string, number>();
     const sectionCgpaMap = new Map<string, number[]>();
 
-    for (const s of allStudents) {
-      const p = await buildStudentAcademicProfile(s.id, { publishedOnly: false });
-      if (!p) continue;
-      profiles.push({
-        studentId: s.id,
-        registerNumber: s.registerNumber,
-        fullName: s.fullName,
-        batchName: s.batchName,
-        sectionName: s.sectionName,
-        calculatedCgpa: p.semesterResults.calculatedCgpa,
-        averageInternalPercentage: p.internalMarks.averagePercentage,
-        activeBacklogs: p.semesterResults.activeBacklogs,
-        riskLevel: p.risk.level,
-        riskReasons: p.risk.factors,
+    const CONCURRENCY = 6;
+    for (let i = 0; i < allStudents.length; i += CONCURRENCY) {
+      const chunk = allStudents.slice(i, i + CONCURRENCY);
+      const built = await Promise.all(
+        chunk.map((s) => buildStudentAcademicProfile(s.id, { publishedOnly: false }))
+      );
+      chunk.forEach((s, idx) => {
+        const p = built[idx];
+        if (!p) return;
+        profiles.push({
+          studentId: s.id,
+          registerNumber: s.registerNumber,
+          fullName: s.fullName,
+          batchName: s.batchName,
+          sectionName: s.sectionName,
+          calculatedCgpa: p.semesterResults.calculatedCgpa,
+          averageInternalPercentage: p.internalMarks.averagePercentage,
+          activeBacklogs: p.semesterResults.activeBacklogs,
+          riskLevel: p.risk.level,
+          riskReasons: p.risk.factors,
+        });
+
+        if (p.semesterResults.calculatedCgpa !== null) {
+          const key = `${s.batchName} · Sec ${s.sectionName}`;
+          const arr = sectionCgpaMap.get(key) ?? [];
+          arr.push(p.semesterResults.calculatedCgpa);
+          sectionCgpaMap.set(key, arr);
+        }
+
+        for (const g of p.semesterResults.gradeDistribution) {
+          gradeCounter.set(g.grade, (gradeCounter.get(g.grade) ?? 0) + g.count);
+        }
       });
-
-      if (p.semesterResults.calculatedCgpa !== null) {
-        const key = `${s.batchName} · Sec ${s.sectionName}`;
-        const arr = sectionCgpaMap.get(key) ?? [];
-        arr.push(p.semesterResults.calculatedCgpa);
-        sectionCgpaMap.set(key, arr);
-      }
-
-      for (const g of p.semesterResults.gradeDistribution) {
-        gradeCounter.set(g.grade, (gradeCounter.get(g.grade) ?? 0) + g.count);
-      }
     }
 
     const cgpas = profiles.map((p) => p.calculatedCgpa).filter((v): v is number => v !== null);
     const deptAvgCgpa =
       cgpas.length > 0 ? Math.round((cgpas.reduce((a, b) => a + b, 0) / cgpas.length) * 100) / 100 : null;
-
-    const pendingDiscrepancies = await db
-      .select()
-      .from(academicDiscrepancyRequests)
-      .where(inArray(academicDiscrepancyRequests.status, ['SUBMITTED', 'UNDER_REVIEW']));
 
     res.json({
       metrics: {

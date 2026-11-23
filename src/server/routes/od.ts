@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -59,10 +60,17 @@ import {
 const router = Router();
 
 const DOC_MAX_MB = Math.min(20, Math.max(2, Number(process.env.OD_DOC_MAX_FILE_SIZE_MB || 10)));
-const DOC_TOKEN_SECRET =
-  process.env.OD_DOC_SIGNING_SECRET ||
-  process.env.JWT_ACCESS_SECRET ||
-  'studsrm-private-doc-signing-secret-v1';
+const EPHEMERAL_OD_DOC_SECRET = crypto.randomBytes(32).toString('hex');
+function getDocTokenSecret(): string {
+  const configured =
+    process.env.OD_DOC_SIGNING_SECRET?.trim() ||
+    process.env.JWT_SECRET?.trim() ||
+    process.env.JWT_ACCESS_SECRET?.trim();
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  return EPHEMERAL_OD_DOC_SECRET;
+}
 
 const docUpload = multer({
   storage: multer.memoryStorage(),
@@ -467,6 +475,23 @@ router.post('/eligibility/check', requireAuth, async (req: AuthRequest, res) => 
     if (!stRow) {
       res.status(404).json({ error: 'Student profile not found.' });
       return;
+    }
+
+    // Enforce section-level scoping for Mentors and Faculty when checking another student's eligibility
+    if (
+      req.body?.studentId &&
+      !hasAnyRole(ctx.roles, ['ADMIN', 'HOD']) &&
+      !hasAnyRole(ctx.roles, ['STUDENT'])
+    ) {
+      const inMentorScope = (ctx.mentorAssignedSections ?? []).some(
+        (s) => s.sectionId === stRow.sectionId
+      );
+      if (!inMentorScope) {
+        res.status(403).json({
+          error: 'Forbidden: You can only check OD eligibility for students in your assigned sections.',
+        });
+        return;
+      }
     }
 
     const policyRow = await getOdPolicy(stRow.departmentId);
@@ -1005,7 +1030,7 @@ router.get('/documents/:docId/signed-url', requireAuth, async (req: AuthRequest,
       return;
     }
 
-    const token = createSignedDocumentToken(doc.id, req.authUser!.userId, DOC_TOKEN_SECRET, 300);
+    const token = createSignedDocumentToken(doc.id, req.authUser!.userId, getDocTokenSecret(), 300);
     res.json({
       downloadUrl: `/api/v1/od/documents/${doc.id}/download?token=${encodeURIComponent(token)}`,
       expiresInSeconds: 300,
@@ -1023,7 +1048,7 @@ router.get('/documents/:docId/download', async (req: AuthRequest, res) => {
     const signedToken = String(req.query.token || '').trim();
 
     if (signedToken) {
-      const check = verifySignedDocumentToken(signedToken, docId, DOC_TOKEN_SECRET);
+      const check = verifySignedDocumentToken(signedToken, docId, getDocTokenSecret());
       if (!check.valid) {
         res.status(403).json({ error: check.error || 'Invalid or expired document link.' });
         return;
@@ -1054,8 +1079,12 @@ router.get('/documents/:docId/download', async (req: AuthRequest, res) => {
     }
 
     const buf = Buffer.from(doc.contentBase64, 'base64');
-    res.setHeader('Content-Type', doc.mimeType);
-    res.setHeader('Content-Disposition', `inline; filename="${doc.fileName}"`);
+    const safeFilename = String(doc.fileName || 'document')
+      .replace(/["\\\r\n;]/g, '_')
+      .slice(0, 120);
+    res.setHeader('Content-Type', doc.mimeType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, no-store');
     res.send(buf);
   } catch (error) {
@@ -1778,9 +1807,11 @@ router.put('/categories/:id', requireAuth, requireRoles('ADMIN'), async (req: Au
 router.get('/reports', requireAuth, requireRoles('MENTOR', 'HOD', 'ADMIN'), async (req: AuthRequest, res) => {
   try {
     const format = String(req.query.format || 'json').toLowerCase();
-    const rows = await db
+    const allRows = await db
       .select({
         id: odApplications.id,
+        sectionId: odApplications.sectionId,
+        assignedMentorUserId: odApplications.assignedMentorUserId,
         registerNumber: students.registerNumber,
         studentName: students.fullName,
         batchName: batches.batchName,
@@ -1803,6 +1834,15 @@ router.get('/reports', requireAuth, requireRoles('MENTOR', 'HOD', 'ADMIN'), asyn
       .innerJoin(sections, eq(odApplications.sectionId, sections.id))
       .leftJoin(odCategories, eq(odApplications.odCategoryId, odCategories.id))
       .orderBy(desc(odApplications.createdAt));
+
+    const ctx = req.authUser!;
+    const rows = hasAnyRole(ctx.roles, ['ADMIN', 'HOD'])
+      ? allRows
+      : allRows.filter(
+          (r) =>
+            r.assignedMentorUserId === ctx.userId ||
+            (ctx.mentorAssignedSections ?? []).some((s) => s.sectionId === r.sectionId)
+        );
 
     if (format === 'json') {
       res.json({ items: rows });

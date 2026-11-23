@@ -25,6 +25,7 @@ import {
   canReadStudentRecord,
   hasAnyRole,
 } from '../../utils/rbac.ts';
+import { sanitizeSpreadsheetCell } from '../../utils/academicEngine.ts';
 import {
   isValidEmail,
   isValidPhone,
@@ -186,8 +187,8 @@ router.get(
         'Account Status',
       ];
       const csvEscape = (v: unknown) => {
-        const str = v == null ? '' : String(v);
-        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+        const str = sanitizeSpreadsheetCell(v == null ? '' : String(v));
+        return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
       };
       const lines = [
         headers.join(','),
@@ -223,6 +224,7 @@ router.get(
 
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="studsrm-students-export.csv"');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.send(lines.join('\n'));
     } catch (error) {
       console.error('Export students error:', error);

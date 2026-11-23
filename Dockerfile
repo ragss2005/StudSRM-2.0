@@ -4,7 +4,7 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm ci
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 COPY . .
 RUN npm run build
@@ -20,12 +20,13 @@ ENV PORT=3000
 RUN addgroup -S studsrm && adduser -S studsrm -G studsrm
 
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev && npm install tsx --no-save
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi && npm install tsx --no-save
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server.ts ./server.ts
 COPY --from=builder /app/src/server ./src/server
 COPY --from=builder /app/src/db ./src/db
+COPY --from=builder /app/src/lib ./src/lib
 COPY --from=builder /app/src/utils ./src/utils
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 

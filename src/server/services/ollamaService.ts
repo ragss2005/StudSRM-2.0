@@ -17,9 +17,19 @@ export interface OllamaConfig {
 }
 
 export function getOllamaConfig(): OllamaConfig {
+  const rawUrl = String(process.env.OLLAMA_BASE_URL || 'http://localhost:11434').trim();
+  let safeBaseUrl = 'http://localhost:11434';
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      safeBaseUrl = parsed.origin + parsed.pathname.replace(/\/+$/, '');
+    }
+  } catch {
+    safeBaseUrl = 'http://localhost:11434';
+  }
   return {
     enabled: String(process.env.OLLAMA_ENABLED ?? 'true').toLowerCase() !== 'false',
-    baseUrl: String(process.env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, ''),
+    baseUrl: safeBaseUrl.replace(/\/+$/, ''),
     model: String(process.env.OLLAMA_MODEL || 'qwen2.5:7b-instruct'),
     timeoutMs: Math.min(120_000, Math.max(5_000, Number(process.env.OLLAMA_TIMEOUT || 60_000))),
     connectTimeoutMs: Math.min(
